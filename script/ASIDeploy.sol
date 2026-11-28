@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {ENS} from "../contracts/ens/registry/ENS.sol";
+import {ENSRegistry} from "../contracts/ens/registry/ENSRegistry.sol";
+import {Root} from "../contracts/ens/root/Root.sol";
+import {BaseRegistrarImplementation} from "../contracts/ens/ethregistrar/BaseRegistrarImplementation.sol";
+import {ReverseRegistrar} from "../contracts/ens/reverseRegistrar/ReverseRegistrar.sol";
+import {DefaultReverseRegistrar} from "../contracts/ens/reverseRegistrar/DefaultReverseRegistrar.sol";
+import {IReverseRegistrar} from "../contracts/ens/reverseRegistrar/IReverseRegistrar.sol";
+import {IDefaultReverseRegistrar} from "../contracts/ens/reverseRegistrar/IDefaultReverseRegistrar.sol";
+import {IStandaloneReverseRegistrar} from "../contracts/ens/reverseRegistrar/IStandaloneReverseRegistrar.sol";
+import {DefaultReverseResolver} from "../contracts/ens/reverseResolver/DefaultReverseResolver.sol";
+import {NameWrapper} from "../contracts/ens/wrapper/NameWrapper.sol";
+import {INameWrapper} from "../contracts/ens/wrapper/INameWrapper.sol";
+import {IMetadataService} from "../contracts/ens/wrapper/IMetadataService.sol";
+import {StaticMetadataService} from "../contracts/ens/wrapper/StaticMetadataService.sol";
+import {PublicResolver} from "../contracts/ens/resolvers/PublicResolver.sol";
+import {UniversalResolver} from "../contracts/ens/universalResolver/UniversalResolver.sol";
+import {GatewayProvider} from "../contracts/ens/ccipRead/GatewayProvider.sol";
+import {IGatewayProvider} from "../contracts/ens/ccipRead/IGatewayProvider.sol";
+import {DNSSEC} from "../contracts/ens/dnssec-oracle/DNSSEC.sol";
+import {ASIPriceOracle, IAggregatorV3} from "../contracts/asi/ASIPriceOracle.sol";
+import {ASIRegistrarController} from "../contracts/asi/ASIRegistrarController.sol";
+import {ASIDNSClaim} from "../contracts/asi/ASIDNSClaim.sol";
+
+/// @notice Deploys and wires the whole .asi system, then hands every role to the Safe.
+///         Shared by script/DeployASI.s.sol and the tests, so tests exercise the real wiring.
+abstract contract ASIDeploy {
+    bytes32 internal constant ROOT = bytes32(0);
+    bytes32 internal constant ASI_LABEL = keccak256("asi");
+    bytes32 internal constant ASI_NODE = 0xbc2f332e8aea2d6fa479b875008d7cae2a833e44b2bd61f1335c3f923ce88a1e;
+    bytes32 internal constant REVERSE_LABEL = keccak256("reverse");
+    bytes32 internal constant REVERSE_NODE = keccak256(abi.encodePacked(bytes32(0), keccak256("reverse")));
+    bytes32 internal constant ADDR_LABEL = keccak256("addr");
+    bytes32 internal constant DEFAULT_LABEL = keccak256("default");
+
+    struct Config {
+        address safe; // final owner of everything
+        address deployer; // EOA that sends the txs; ends with NO roles
+        IAggregatorV3 ethUsdFeed;
+        uint256 maxFeedAge;
+        uint256[4] rentPrices; // attoUSD per second: 1, 2, 3, 4+ chars
+        uint256 startPremium; // attoUSD
+        uint256 premiumDays;
+        uint256 minCommitmentAge;
+        uint256 maxCommitmentAge;
+        address[] tokens; // accepted stablecoins
+        DNSSEC dnssecOracle;
+        uint256 sunriseEnd;
+        uint256 claimDuration;
+        string metadataUri;
+        bool lockTld; // permanently lock .asi to the BaseRegistrar in Root
+    }
+
+    struct Deployment {
+        ENSRegistry registry;
+        Root root;
+        BaseRegistrarImplementation base;
+        ReverseRegistrar reverseRegistrar;
+        DefaultReverseRegistrar defaultReverseRegistrar;
+        DefaultReverseResolver defaultReverseResolver;
+        NameWrapper nameWrapper;
+        ASIPriceOracle priceOracle;
+        ASIRegistrarController controller;
+        PublicResolver publicResolver;
+        GatewayProvider gatewayProvider;
+        UniversalResolver universalResolver;
+        ASIDNSClaim dnsClaim;
+    }
+
+    /// @dev Every call must come from cfg.deployer (vm.startBroadcast / vm.startPrank).
+    function _deployASI(Config memory cfg) internal returns (Deployment memory d) {
+        // Registry and Root. The deployer owns the root node only until Root takes it.
+        d.registry = new ENSRegistry();
+        d.root = new Root(d.registry);
+        d.registry.setOwner(ROOT, address(d.root));
+        d.root.setController(cfg.deployer, true);
+
+        // Reverse: deployer holds "reverse" while wiring, then gives addr.reverse to the ReverseRegistrar.
+        d.root.setSubnodeOwner(REVERSE_LABEL, cfg.deployer);
+        d.reverseRegistrar = new ReverseRegistrar(d.registry);
+        d.registry.setSubnodeOwner(REVERSE_NODE, ADDR_LABEL, address(d.reverseRegistrar));
+
+        // .asi BaseRegistrar (ERC-721)
+        d.base = new BaseRegistrarImplementation(d.registry, ASI_NODE);
+        d.root.setSubnodeOwner(ASI_LABEL, address(d.base));
+
+        // NameWrapper (claims its own reverse record for the deployer, moved to the Safe below)
+        d.nameWrapper = new NameWrapper(
+            d.registry, d.base, IMetadataService(address(new StaticMetadataService(cfg.metadataUri)))
+        );
+        d.base.addController(address(d.nameWrapper));
+
+        // default.reverse: one primary name for every EVM chain (ENSIP-19)
+        d.defaultReverseRegistrar = new DefaultReverseRegistrar();
+        d.defaultReverseResolver =
+            new DefaultReverseResolver(IStandaloneReverseRegistrar(address(d.defaultReverseRegistrar)));
+        d.registry.setSubnodeRecord(
+            REVERSE_NODE, DEFAULT_LABEL, cfg.safe, address(d.defaultReverseResolver), 0
+        );
+        // Wildcard (ENSIP-10) on "reverse": {addr}.{anyEvmCoinType}.reverse falls back to the
+        // default primary name, so a primary name set once works on every EVM chain.
+        d.registry.setResolver(REVERSE_NODE, address(d.defaultReverseResolver));
+
+        // Pricing + controller
+        d.priceOracle = new ASIPriceOracle(
+            cfg.ethUsdFeed, cfg.maxFeedAge, cfg.rentPrices, cfg.startPremium, cfg.premiumDays
+        );
+        d.controller = new ASIRegistrarController(
+            d.base,
+            d.priceOracle,
+            cfg.minCommitmentAge,
+            cfg.maxCommitmentAge,
+            IReverseRegistrar(address(d.reverseRegistrar)),
+            IDefaultReverseRegistrar(address(d.defaultReverseRegistrar)),
+            d.registry
+        );
+        d.base.addController(address(d.controller));
+        d.reverseRegistrar.setController(address(d.controller), true);
+        d.defaultReverseRegistrar.setController(address(d.controller), true);
+        for (uint256 i; i < cfg.tokens.length; ++i) {
+            d.controller.setToken(cfg.tokens[i], true);
+        }
+
+        // Public resolver (addr records per EVM chain via ENSIP-11 coin types)
+        d.publicResolver = new PublicResolver(
+            d.registry, INameWrapper(address(d.nameWrapper)), address(d.controller), address(d.reverseRegistrar)
+        );
+        d.reverseRegistrar.setDefaultResolver(address(d.publicResolver));
+
+        // Universal resolver, fully onchain: the batch gateway list is empty.
+        d.gatewayProvider = new GatewayProvider(cfg.safe, new string[](0));
+        d.universalResolver =
+            new UniversalResolver(cfg.safe, d.registry, IGatewayProvider(address(d.gatewayProvider)));
+
+        // Trademark sunrise
+        d.dnsClaim = new ASIDNSClaim(cfg.dnssecOracle, d.base, cfg.sunriseEnd, cfg.claimDuration);
+        d.base.addController(address(d.dnsClaim));
+
+        _handOff(cfg, d);
+    }
+
+    function _handOff(Config memory cfg, Deployment memory d) private {
+        // Reverse records the contracts claimed for the deployer -> Safe
+        d.registry.setOwner(d.reverseRegistrar.node(address(d.nameWrapper)), cfg.safe);
+        d.registry.setOwner(d.reverseRegistrar.node(address(d.publicResolver)), cfg.safe);
+        // "reverse" node -> Safe
+        d.root.setSubnodeOwner(REVERSE_LABEL, cfg.safe);
+
+        if (cfg.lockTld) d.root.lock(ASI_LABEL);
+
+        // Root: the Safe becomes controller + owner, and the deployer loses its role
+        d.root.setController(cfg.safe, true);
+        d.root.setController(cfg.deployer, false);
+        d.root.transferOwnership(cfg.safe);
+
+        d.base.transferOwnership(cfg.safe);
+        d.nameWrapper.transferOwnership(cfg.safe);
+        d.reverseRegistrar.transferOwnership(cfg.safe);
+        d.defaultReverseRegistrar.transferOwnership(cfg.safe);
+        d.priceOracle.transferOwnership(cfg.safe);
+        d.controller.transferOwnership(cfg.safe);
+        d.dnsClaim.transferOwnership(cfg.safe);
+        // UniversalResolver + GatewayProvider were constructed with the Safe as owner.
+    }
+
+    /// @dev $/year -> attoUSD/second
+    function _perYear(uint256 usd) internal pure returns (uint256) {
+        return (usd * 1e18) / 365 days;
+    }
+}
