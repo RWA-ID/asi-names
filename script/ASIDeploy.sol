@@ -20,6 +20,9 @@ import {UniversalResolver} from "../contracts/ens/universalResolver/UniversalRes
 import {GatewayProvider} from "../contracts/ens/ccipRead/GatewayProvider.sol";
 import {IGatewayProvider} from "../contracts/ens/ccipRead/IGatewayProvider.sol";
 import {DNSSEC} from "../contracts/ens/dnssec-oracle/DNSSEC.sol";
+import {DNSSECImpl} from "../contracts/ens/dnssec-oracle/DNSSECImpl.sol";
+import {Algorithm} from "../contracts/ens/dnssec-oracle/algorithms/Algorithm.sol";
+import {Digest} from "../contracts/ens/dnssec-oracle/digests/Digest.sol";
 import {ASIPriceOracle, IAggregatorV3} from "../contracts/asi/ASIPriceOracle.sol";
 import {ASIRegistrarController} from "../contracts/asi/ASIRegistrarController.sol";
 import {ASIDNSClaim} from "../contracts/asi/ASIDNSClaim.sol";
@@ -47,7 +50,12 @@ abstract contract ASIDeploy {
         uint256 minCommitmentAge;
         uint256 maxCommitmentAge;
         address[] tokens; // accepted stablecoins
-        DNSSEC dnssecOracle;
+        DNSSEC dnssecOracle; // if zero, a DNSSECImpl is deployed with dnssecAnchors + the algorithms below
+        bytes dnssecAnchors;
+        uint8[] algorithmIds;
+        address[] algorithms; // stateless ENS verifier contracts
+        uint8[] digestIds;
+        address[] digests;
         uint256 sunriseEnd;
         uint256 claimDuration;
         string metadataUri;
@@ -70,10 +78,19 @@ abstract contract ASIDeploy {
         GatewayProvider gatewayProvider;
         UniversalResolver universalResolver;
         ASIDNSClaim dnsClaim;
+        DNSSECImpl dnssec; // zero if an external oracle was used
     }
 
     /// @dev Every call must come from cfg.deployer (vm.startBroadcast / vm.startPrank).
     function _deployASI(Config memory cfg) internal returns (Deployment memory d) {
+        d = _deployCore(cfg);
+        _finishASI(cfg, d);
+    }
+
+    /// @dev Phase 1: exactly the 18 transactions mined on mainnet on 2026-11-28 (nonces 1215-1232;
+    ///      nonce 1233, the first step of phase 2, also mined before the run was stopped).
+    ///      Do not reorder or add to it; script/FinishASI.s.sol resumes after it.
+    function _deployCore(Config memory cfg) internal returns (Deployment memory d) {
         // Registry and Root. The deployer owns the root node only until Root takes it.
         d.registry = new ENSRegistry();
         d.root = new Root(d.registry);
@@ -119,7 +136,12 @@ abstract contract ASIDeploy {
             IDefaultReverseRegistrar(address(d.defaultReverseRegistrar)),
             d.registry
         );
-        d.base.addController(address(d.controller));
+    }
+
+    /// @dev Phase 2: wiring, resolvers, DNSSEC oracle, sunrise, reservations, hand-off to the Safe.
+    function _finishASI(Config memory cfg, Deployment memory d) internal {
+        // Idempotent: on mainnet this tx (nonce 1233) mined just after phase 1 was stopped.
+        if (!d.base.controllers(address(d.controller))) d.base.addController(address(d.controller));
         d.reverseRegistrar.setController(address(d.controller), true);
         d.defaultReverseRegistrar.setController(address(d.controller), true);
         for (uint256 i; i < cfg.tokens.length; ++i) {
@@ -137,8 +159,21 @@ abstract contract ASIDeploy {
         d.universalResolver =
             new UniversalResolver(cfg.safe, d.registry, IGatewayProvider(address(d.gatewayProvider)));
 
+        // DNSSEC oracle (ENS DNSSECImpl code, anchors for the current root KSKs)
+        DNSSEC oracle = cfg.dnssecOracle;
+        if (address(oracle) == address(0)) {
+            d.dnssec = new DNSSECImpl(cfg.dnssecAnchors);
+            for (uint256 i; i < cfg.algorithmIds.length; ++i) {
+                d.dnssec.setAlgorithm(cfg.algorithmIds[i], Algorithm(cfg.algorithms[i]));
+            }
+            for (uint256 i; i < cfg.digestIds.length; ++i) {
+                d.dnssec.setDigest(cfg.digestIds[i], Digest(cfg.digests[i]));
+            }
+            oracle = DNSSEC(address(d.dnssec));
+        }
+
         // Trademark sunrise
-        d.dnsClaim = new ASIDNSClaim(cfg.dnssecOracle, d.base, cfg.sunriseEnd, cfg.claimDuration);
+        d.dnsClaim = new ASIDNSClaim(oracle, d.base, cfg.sunriseEnd, cfg.claimDuration);
         d.base.addController(address(d.dnsClaim));
         _reserve(cfg, d);
 
@@ -184,7 +219,20 @@ abstract contract ASIDeploy {
         d.priceOracle.transferOwnership(cfg.safe);
         d.controller.transferOwnership(cfg.safe);
         d.dnsClaim.transferOwnership(cfg.safe);
+        if (address(d.dnssec) != address(0)) d.dnssec.setOwner(cfg.safe);
         // UniversalResolver + GatewayProvider were constructed with the Safe as owner.
+    }
+
+    /// @dev DS anchors for the root KSKs, wire format (same encoding as ENS's deploy script).
+    ///      20326 = KSK-2017, 38696 = KSK-2024 (signs the root DNSKEY set since the Oct 2026 rollover).
+    ///      Digests match https://data.iana.org/root-anchors/root-anchors.xml.
+    function _rootAnchors() internal pure returns (bytes memory) {
+        return abi.encodePacked(
+            hex"00002b000100000e1000244f660802",
+            hex"e06d44b80b8f1d39a95c0b0d7c65d08458e880409bbc683457104237c7f8ec8d",
+            hex"00002b000100000e1000249728" hex"0802",
+            hex"683d2d0acb8c9b712a1948b27f741219298d0a450d612c483af444a4c0fb2b16"
+        );
     }
 
     /// @dev $/year -> attoUSD/second

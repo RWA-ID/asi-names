@@ -1,0 +1,9 @@
+{
+  "name": "asi-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ensdomains/dnsprovejs": "0.5.1",
+    "viem": "2.21.54"
+  }
+}

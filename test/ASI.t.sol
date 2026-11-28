@@ -60,6 +60,11 @@ contract ASITest is Test, ASIDeploy {
             maxCommitmentAge: 1 days,
             tokens: tokens,
             dnssecOracle: DNSSEC(address(dnssec)),
+            dnssecAnchors: "",
+            algorithmIds: new uint8[](0),
+            algorithms: new address[](0),
+            digestIds: new uint8[](0),
+            digests: new address[](0),
             sunriseEnd: sunriseEnd,
             claimDuration: 365 days,
             metadataUri: "https://meta/{id}",
@@ -488,6 +493,16 @@ contract ASITest is Test, ASIDeploy {
             NameCoder.encode("site.asi"), abi.encodeCall(IContentHashResolver.contenthash, (_node("site")))
         );
         assertEq(abi.decode(res, (bytes)), ch);
+    }
+
+    function test_safeCanSwapOracle() public {
+        MockDNSSEC other = new MockDNSSEC();
+        vm.prank(alice);
+        vm.expectRevert();
+        d.dnsClaim.setOracle(other);
+        vm.prank(safe);
+        d.dnsClaim.setOracle(other);
+        assertEq(address(d.dnsClaim.oracle()), address(other));
     }
 
     function test_unclaimedReservedNameReturnsToMarket() public {

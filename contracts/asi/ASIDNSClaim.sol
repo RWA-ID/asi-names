@@ -22,7 +22,9 @@ import {ASIClaimChecker} from "./ASIClaimChecker.sol";
 ///
 ///         This contract must be a controller on the BaseRegistrar.
 contract ASIDNSClaim is Ownable {
-    DNSSEC public immutable oracle;
+    /// @notice DNSSEC verifier. Settable by the Safe so a root KSK rollover cannot strand claims
+    ///         (the Safe can already `assign` any reserved name, so this adds no new trust).
+    DNSSEC public oracle;
     BaseRegistrarImplementation public immutable base;
     uint256 public immutable sunriseEnd;
     /// @notice Free registration time added on a successful claim.
@@ -37,6 +39,7 @@ contract ASIDNSClaim is Ownable {
     event Unreserved(bytes32 indexed labelhash);
     event Claimed(string label, bytes32 indexed labelhash, bytes dnsName, address indexed owner, uint256 expires);
     event Assigned(string label, bytes32 indexed labelhash, address indexed owner, uint256 expires);
+    event OracleChanged(address oracle);
 
     error SunriseOver();
     error NotReserved(string label);
@@ -54,6 +57,11 @@ contract ASIDNSClaim is Ownable {
     }
 
     // ---------------------------------------------------------------- admin
+
+    function setOracle(DNSSEC _oracle) external onlyOwner {
+        oracle = _oracle;
+        emit OracleChanged(address(_oracle));
+    }
 
     /// @notice Reserve trademark labels. `dnsNames[i]` is DNS wire format, e.g. "\x04acme\x03com\x00".
     function reserve(string[] calldata labels, bytes[] calldata dnsNames) external onlyOwner {
