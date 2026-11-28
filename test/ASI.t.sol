@@ -458,7 +458,7 @@ contract ASITest is Test, ASIDeploy {
 
     function test_brandListReservedAtDeploy() public view {
         string[] memory labels = vm.parseJsonStringArray(vm.readFile("reserve/reserve.json"), ".labels");
-        assertEq(labels.length, 158);
+        assertEq(labels.length, 161);
         for (uint256 i; i < labels.length; ++i) {
             assertEq(d.base.ownerOf(uint256(keccak256(bytes(labels[i])))), address(d.dnsClaim), labels[i]);
             assertFalse(d.controller.available(labels[i]), labels[i]);
@@ -469,10 +469,10 @@ contract ASITest is Test, ASIDeploy {
     }
 
     function test_reservedBrandClaimViaTXT() public {
-        dnssec.load(_txtRR("robotid.tech", deployer), uint32(block.timestamp));
+        dnssec.load(_txtRR("x402fi.dev", deployer), uint32(block.timestamp));
         DNSSEC.RRSetWithSignature[] memory proof;
-        d.dnsClaim.proveAndClaim("robotid", NameCoder.encode("robotid.tech"), proof);
-        assertEq(d.base.ownerOf(uint256(keccak256("robotid"))), deployer);
+        d.dnsClaim.proveAndClaim("x402fi", NameCoder.encode("x402fi.dev"), proof);
+        assertEq(d.base.ownerOf(uint256(keccak256("x402fi"))), deployer);
     }
 
     // ------------------------------------------------------------ IPFS hosting

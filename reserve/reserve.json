@@ -157,7 +157,10 @@
   "deere",
   "3m",
   "robotid",
-  "yournames"
+  "yournames",
+  "x402fi",
+  "x402id",
+  "botnames"
  ],
  "domains": [
   "apple.com",
@@ -317,6 +320,9 @@
   "deere.com",
   "3m.com",
   "robotid.tech",
-  "yournames.io"
+  "yournames.io",
+  "x402fi.dev",
+  "x402id.dev",
+  "botnames.dev"
  ]
 }
