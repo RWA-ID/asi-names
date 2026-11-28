@@ -11,6 +11,7 @@ import {IETHRegistrarController} from "../contracts/ens/ethregistrar/IETHRegistr
 import {IPriceOracle} from "../contracts/ens/ethregistrar/IPriceOracle.sol";
 import {IAddressResolver} from "../contracts/ens/resolvers/profiles/IAddressResolver.sol";
 import {IAddrResolver} from "../contracts/ens/resolvers/profiles/IAddrResolver.sol";
+import {IContentHashResolver} from "../contracts/ens/resolvers/profiles/IContentHashResolver.sol";
 import {ITextResolver} from "../contracts/ens/resolvers/profiles/ITextResolver.sol";
 import {DNSSEC} from "../contracts/ens/dnssec-oracle/DNSSEC.sol";
 import {NameCoder} from "../contracts/ens/utils/NameCoder.sol";
@@ -62,7 +63,9 @@ contract ASITest is Test, ASIDeploy {
             sunriseEnd: sunriseEnd,
             claimDuration: 365 days,
             metadataUri: "https://meta/{id}",
-            lockTld: true
+            lockTld: true,
+            reserveLabels: vm.parseJsonStringArray(vm.readFile("reserve/reserve.json"), ".labels"),
+            reserveDomains: vm.parseJsonStringArray(vm.readFile("reserve/reserve.json"), ".domains")
         });
         vm.startPrank(deployer, deployer);
         d = _deployASI(cfg);
@@ -426,10 +429,10 @@ contract ASITest is Test, ASIDeploy {
     }
 
     function test_unreservedLabelCannotBeClaimed() public {
-        dnssec.load(_txtRR("apple.com", bob), uint32(block.timestamp));
+        dnssec.load(_txtRR("notabrand.com", bob), uint32(block.timestamp));
         DNSSEC.RRSetWithSignature[] memory proof;
-        vm.expectRevert(abi.encodeWithSelector(ASIDNSClaim.NotReserved.selector, "apple"));
-        d.dnsClaim.proveAndClaim("apple", NameCoder.encode("apple.com"), proof);
+        vm.expectRevert(abi.encodeWithSelector(ASIDNSClaim.NotReserved.selector, "notabrand"));
+        d.dnsClaim.proveAndClaim("notabrand", NameCoder.encode("notabrand.com"), proof);
     }
 
     function test_manualAssignBySafe() public {
@@ -451,6 +454,40 @@ contract ASITest is Test, ASIDeploy {
         vm.prank(alice);
         vm.expectRevert();
         d.dnsClaim.assign("acme", alice);
+    }
+
+    function test_brandListReservedAtDeploy() public view {
+        string[] memory labels = vm.parseJsonStringArray(vm.readFile("reserve/reserve.json"), ".labels");
+        assertEq(labels.length, 158);
+        for (uint256 i; i < labels.length; ++i) {
+            assertEq(d.base.ownerOf(uint256(keccak256(bytes(labels[i])))), address(d.dnsClaim), labels[i]);
+            assertFalse(d.controller.available(labels[i]), labels[i]);
+        }
+        assertEq(d.dnsClaim.claimDomain(keccak256("robotid")), keccak256(NameCoder.encode("robotid.tech")));
+        assertEq(d.dnsClaim.claimDomain(keccak256("yournames")), keccak256(NameCoder.encode("yournames.io")));
+        assertEq(d.dnsClaim.claimDomain(keccak256("apple")), keccak256(NameCoder.encode("apple.com")));
+    }
+
+    function test_reservedBrandClaimViaTXT() public {
+        dnssec.load(_txtRR("robotid.tech", deployer), uint32(block.timestamp));
+        DNSSEC.RRSetWithSignature[] memory proof;
+        d.dnsClaim.proveAndClaim("robotid", NameCoder.encode("robotid.tech"), proof);
+        assertEq(d.base.ownerOf(uint256(keccak256("robotid"))), deployer);
+    }
+
+    // ------------------------------------------------------------ IPFS hosting
+
+    function test_ipfsContenthashResolves() public {
+        // ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi (EIP-1577: 0xe301 + CIDv1)
+        bytes memory ch = hex"e3010170122029f2d17be6139079dc48696d1f582a8530eb9805b561eda517e22a892c7e3f1f";
+        bytes[] memory data = new bytes[](2);
+        data[0] = abi.encodeWithSignature("setAddr(bytes32,uint256,bytes)", _node("site"), COIN_DEFAULT, abi.encodePacked(alice));
+        data[1] = abi.encodeWithSignature("setContenthash(bytes32,bytes)", _node("site"), ch);
+        _registerETH("site", alice, data, 0);
+        (bytes memory res,) = d.universalResolver.resolve(
+            NameCoder.encode("site.asi"), abi.encodeCall(IContentHashResolver.contenthash, (_node("site")))
+        );
+        assertEq(abi.decode(res, (bytes)), ch);
     }
 
     function test_unclaimedReservedNameReturnsToMarket() public {

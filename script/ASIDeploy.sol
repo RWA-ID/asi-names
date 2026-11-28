@@ -23,6 +23,7 @@ import {DNSSEC} from "../contracts/ens/dnssec-oracle/DNSSEC.sol";
 import {ASIPriceOracle, IAggregatorV3} from "../contracts/asi/ASIPriceOracle.sol";
 import {ASIRegistrarController} from "../contracts/asi/ASIRegistrarController.sol";
 import {ASIDNSClaim} from "../contracts/asi/ASIDNSClaim.sol";
+import {NameCoder} from "../contracts/ens/utils/NameCoder.sol";
 
 /// @notice Deploys and wires the whole .asi system, then hands every role to the Safe.
 ///         Shared by script/DeployASI.s.sol and the tests, so tests exercise the real wiring.
@@ -51,6 +52,8 @@ abstract contract ASIDeploy {
         uint256 claimDuration;
         string metadataUri;
         bool lockTld; // permanently lock .asi to the BaseRegistrar in Root
+        string[] reserveLabels; // trademark labels held for the sunrise
+        string[] reserveDomains; // matching DNS domains, e.g. "apple.com"
     }
 
     struct Deployment {
@@ -137,8 +140,27 @@ abstract contract ASIDeploy {
         // Trademark sunrise
         d.dnsClaim = new ASIDNSClaim(cfg.dnssecOracle, d.base, cfg.sunriseEnd, cfg.claimDuration);
         d.base.addController(address(d.dnsClaim));
+        _reserve(cfg, d);
 
         _handOff(cfg, d);
+    }
+
+    uint256 internal constant RESERVE_BATCH = 40;
+
+    /// @dev Reserved while the deployer still owns ASIDNSClaim, in batches of 40 to stay under block gas.
+    function _reserve(Config memory cfg, Deployment memory d) private {
+        uint256 n = cfg.reserveLabels.length;
+        require(n == cfg.reserveDomains.length, "reserve length mismatch");
+        for (uint256 start; start < n; start += RESERVE_BATCH) {
+            uint256 end = start + RESERVE_BATCH > n ? n : start + RESERVE_BATCH;
+            string[] memory labels = new string[](end - start);
+            bytes[] memory dns = new bytes[](end - start);
+            for (uint256 i = start; i < end; ++i) {
+                labels[i - start] = cfg.reserveLabels[i];
+                dns[i - start] = NameCoder.encode(cfg.reserveDomains[i]);
+            }
+            d.dnsClaim.reserve(labels, dns);
+        }
     }
 
     function _handOff(Config memory cfg, Deployment memory d) private {
