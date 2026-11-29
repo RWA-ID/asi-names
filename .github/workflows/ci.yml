@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    name: Contracts (forge build + test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: foundry-rs/foundry-toolchain@v1
+      # forge-std is not committed (root lib/ is ignored); pin the version used locally.
+      - run: forge install foundry-rs/forge-std@v1.17.0 --no-git
+      - run: forge build --sizes
+      # Fork tests skip themselves when FORK_URL is unset.
+      - run: forge test -vv
+
+  sdk:
+    name: SDK (typecheck + unit tests + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      # Fork and live tests are gated on FORK / LIVE and skip here.
+      - run: npm test
+      - run: npm run build
+
+  mcp:
+    name: MCP (typecheck + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  web:
+    name: Web (typecheck + static build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  fork:
+    # Mainnet-fork end-to-end tests (anvil). Manual only, never on PRs: needs the MAINNET_RPC_URL repo secret.
+    name: Fork e2e (manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: SDK fork tests
+        working-directory: sdk
+        run: npm ci && FORK=1 npx vitest run test/fork.test.ts
+      - name: MCP fork tests
+        working-directory: mcp
+        run: npm ci && FORK=1 npx vitest run test/e2e.fork.test.ts

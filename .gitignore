@@ -9,3 +9,5 @@ node_modules/
 out/
 sdk/dist/
 sdk/node_modules/
+.dev.vars
+**/.dev.vars
