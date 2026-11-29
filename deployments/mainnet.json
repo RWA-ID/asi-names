@@ -19,5 +19,12 @@
   "ASIDNSClaim": "0xe78eC9D71AB25A62821Ae2f6473f4F628ED3afC0",
   "sunriseEnd": 1801093247,
   "tldLocked": true,
-  "reserved": 161
+  "reserved": 161,
+  "StaticMetadataService": "0xE5bBeB3bEF9A849D24A644421aCE49ca440505Af",
+  "compiler": {
+    "solc": "0.8.26",
+    "optimizerRuns": 1200,
+    "evmVersion": "cancun"
+  },
+  "etherscanVerified": true
 }
