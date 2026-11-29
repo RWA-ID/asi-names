@@ -334,6 +334,48 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
     },
 
     /**
+     * Wrap an unwrapped second-level name so it becomes an ERC-1155 with the onchain card art
+     * (OpenSea and wallets show nothing for the bare ERC-721). Names from the DNSSEC claim or a
+     * direct transfer arrive unwrapped. `owner` must hold the ERC-721 and signs every step:
+     * a per-token approval for the NameWrapper when missing, then the wrap. A name with no
+     * resolver is pointed at the .asi PublicResolver; an existing resolver is kept.
+     */
+    async prepareWrap(name: string, owner: Address): Promise<TxRequest[]> {
+      const label = secondLevelLabel(name);
+      const n = `${label}.asi`;
+      const node = namehash(n);
+      const id = BigInt(labelhash(label));
+      const signer = getAddress(owner);
+      const regOwner = await client.readContract({ address: C.registry, abi: registryAbi, functionName: "owner", args: [node] });
+      if (getAddress(regOwner) === getAddress(C.nameWrapper)) throw new AsiNameError(`${n} is already wrapped.`);
+      let registrant: Address;
+      try {
+        registrant = await client.readContract({ address: C.baseRegistrar, abi: baseRegistrarAbi, functionName: "ownerOf", args: [id] });
+      } catch (e) {
+        if (isRevert(e)) throw new AsiNameError(`${n} is not registered, or has expired (renew it first).`);
+        throw e;
+      }
+      if (getAddress(registrant) !== signer) throw new AsiNameError(`${n} is held by ${registrant}, not ${signer}. Only the holder can wrap it.`);
+      if (!(await api.canReceiveWrapped(signer))) {
+        throw new AsiNameError(`${signer} can't receive ERC-1155 tokens (a contract or 7702 account without the hook), so the wrap would revert.`);
+      }
+      const [approved, approvedAll, resolver] = await Promise.all([
+        client.readContract({ address: C.baseRegistrar, abi: baseRegistrarAbi, functionName: "getApproved", args: [id] }),
+        client.readContract({ address: C.baseRegistrar, abi: baseRegistrarAbi, functionName: "isApprovedForAll", args: [signer, C.nameWrapper] }),
+        client.readContract({ address: C.registry, abi: registryAbi, functionName: "resolver", args: [node] }),
+      ]);
+      const txs: TxRequest[] = [];
+      if (getAddress(approved) !== getAddress(C.nameWrapper) && !approvedAll) {
+        txs.push({ to: C.baseRegistrar, value: 0n, chainId: 1, description: `Allow the NameWrapper to wrap ${n} (this name only)`,
+          data: encodeFunctionData({ abi: baseRegistrarAbi, functionName: "approve", args: [C.nameWrapper, id] }) });
+      }
+      const setResolver = resolver === zeroAddress ? (C.publicResolver as Address) : zeroAddress; // zero keeps the current resolver
+      txs.push({ to: C.nameWrapper, value: 0n, chainId: 1, description: `Wrap ${n} so it carries its onchain card`,
+        data: encodeFunctionData({ abi: nameWrapperAbi, functionName: "wrapETH2LD", args: [label, signer, 0, setResolver] }) });
+      return txs;
+    },
+
+    /**
      * Wrapped names arrive as ERC-1155 tokens. A contract or EIP-7702 account that does not accept
      * them would make the register step revert after the commit was paid for, so check first.
      */

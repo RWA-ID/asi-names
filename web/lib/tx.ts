@@ -1,21 +1,25 @@
 "use client";
 import { useCallback, useState } from "react";
-import { useAccount, useWalletClient } from "wagmi";
 import type { Hash } from "viem";
 import type { TxRequest } from "@asi-names/sdk";
 import { publicClient } from "./asi";
+import { useWallet } from "./wallet";
 
 export type StepState = { description: string; status: "pending" | "signing" | "mining" | "done" | "failed"; hash?: Hash; error?: string };
 
 /** Send prepared steps in order with the connected wallet; every receipt is checked. */
 export function useSteps() {
-  const { data: wallet } = useWalletClient();
-  const { address } = useAccount();
+  const { walletClient: wallet, address } = useWallet();
   const [steps, setSteps] = useState<StepState[]>([]);
   const [busy, setBusy] = useState(false);
 
   const run = useCallback(async (txs: TxRequest[]): Promise<boolean> => {
     if (!wallet || !address) throw new Error("Connect a wallet first.");
+    // chain: null below skips viem's check (it breaks AppKit email/social wallets), so check here.
+    if ((await wallet.getChainId().catch(() => 1)) !== 1) {
+      try { await wallet.switchChain({ id: 1 }); } catch { throw new Error("Switch your wallet to Ethereum mainnet, then try again."); }
+      if ((await wallet.getChainId()) !== 1) throw new Error("Switch your wallet to Ethereum mainnet, then try again.");
+    }
     const state: StepState[] = txs.map((t) => ({ description: t.description, status: "pending" }));
     setSteps([...state]);
     setBusy(true);

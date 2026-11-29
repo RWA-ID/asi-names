@@ -37,7 +37,7 @@ import { mainnet } from "viem/chains";
 import { z } from "zod";
 import { completeSteps, type Step } from "./complete.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 export interface Env {
   RPC_URL?: string;
@@ -48,7 +48,7 @@ const C = ASI_CONTRACTS;
 const START_BLOCK = 26_517_023n;
 const SUNRISE_END = 1801093247;
 
-const INSTRUCTIONS = `.asi names on Ethereum mainnet: one name, resolving to an address on Ethereum and every EVM chain (Base, Arbitrum, Optimism, Polygon...), plus text records and an IPFS website. Registered names are wrapped ERC-1155s with onchain card art.
+const INSTRUCTIONS = `.asi names on Ethereum mainnet: one name, resolving to an address on Ethereum and every EVM chain (Base, Arbitrum, Optimism, Polygon...), plus text records and an IPFS website. Registered names are wrapped ERC-1155s with onchain card art; names that arrive unwrapped (trademark DNSSEC claim, direct transfer) show no card until prepare_wrap is run.
 
 Prices per year: 1 character $300, 2 characters $100, 3 characters $25, 4+ characters $3. Payable in ETH, USDC or USDT on Ethereum mainnet, plus ETH for gas.
 
@@ -146,6 +146,7 @@ const wrapperAbi = parseAbi([
 ]);
 const baseAbi = parseAbi(["function ownerOf(uint256 id) view returns (address)", "function nameExpires(uint256 id) view returns (uint256)"]);
 const controllerAbi = parseAbi(["function commitments(bytes32) view returns (uint256)"]);
+const baseApproveAbi = parseAbi(["function approve(address to, uint256 id)"]);
 const erc20Abi = parseAbi(["function approve(address spender, uint256 amount) returns (bool)", "function balanceOf(address) view returns (uint256)"]);
 
 /** DNS wire format -> "a.b.asi" */
@@ -424,6 +425,26 @@ export function createServer(env: Env) {
       }),
   );
 
+  // ------------------------------------------------------------------ prepare_wrap
+  server.registerTool(
+    "prepare_wrap",
+    {
+      title: "Wrap a .asi name so it shows its card",
+      description:
+        "Names that arrive unwrapped (from the trademark DNSSEC claim, a Safe assignment or a direct ERC-721 transfer) have no card art: OpenSea and wallets show a blank token. Wrapping turns the name into the ERC-1155 that carries the onchain card. The wallet must hold the name and signs: an approval for this one name when missing, then the wrap. A name without a resolver is pointed at the .asi PublicResolver; an existing resolver is kept. list_names shows which names are unwrapped.",
+      inputSchema: { name: z.string(), wallet: z.string().describe("The wallet that holds the unwrapped name; it signs") },
+      annotations: { readOnlyHint: false, openWorldHint: true },
+    },
+    (args) =>
+      guard(async () => {
+        const name = normalizeAsiName(args.name);
+        if (name.split(".").length !== 2) return fail(`Only second-level names are wrapped this way (got ${name}).`);
+        const wallet = requireAddress(args.wallet, "wallet");
+        const steps = toSteps(await asi.prepareWrap(name, wallet));
+        return ok({ name, wallet, steps: await completeSteps(client, wallet, steps), after: "The card shows on OpenSea in the NameWrapper (ERC-1155) collection once the wrap is mined." });
+      }),
+  );
+
   // ------------------------------------------------------------------ resolve
   const TEXT_KEYS = ["avatar", "description", "url", "email", "com.twitter", "com.github", "org.telegram", "com.discord"];
   server.registerTool(
@@ -542,7 +563,11 @@ export function createServer(env: Env) {
           }),
         ]);
         names.sort((x, y) => x.name.localeCompare(y.name));
-        return ok({ address, count: names.length, names, primary_name: await asi.getName(address) });
+        const unwrapped = names.filter((x) => !x.wrapped).map((x) => x.name);
+        return ok({
+          address, count: names.length, names, primary_name: await asi.getName(address),
+          ...(unwrapped.length ? { note: `${unwrapped.join(", ")} ${unwrapped.length === 1 ? "is" : "are"} unwrapped and show no card art; prepare_wrap fixes that.` } : {}),
+        });
       }),
   );
 
@@ -581,6 +606,14 @@ export function createServer(env: Env) {
             allowed = false;
           }
         }
+        if (!allowed && to === C.baseRegistrar.toLowerCase() && parsed.data) {
+          try {
+            const d = decodeFunctionData({ abi: baseApproveAbi, data: parsed.data });
+            allowed = d.functionName === "approve" && (d.args[0] as string).toLowerCase() === C.nameWrapper.toLowerCase();
+          } catch {
+            allowed = false;
+          }
+        }
         if (!allowed) return fail(`This server only broadcasts its own .asi transactions. Send this one with your wallet. to ${parsed.to}`);
 
         const hash = keccak256(raw);
@@ -615,5 +648,5 @@ export function createServer(env: Env) {
 
 export const TOOLS = [
   "check_name", "prepare_registration", "prepare_register_complete", "prepare_renew", "prepare_set_records",
-  "prepare_set_primary_name", "resolve", "reverse_lookup", "list_names", "send_transaction",
+  "prepare_set_primary_name", "prepare_wrap", "resolve", "reverse_lookup", "list_names", "send_transaction",
 ];

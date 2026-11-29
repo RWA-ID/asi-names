@@ -107,4 +107,34 @@ describe.runIf(process.env.FORK)("fork e2e", () => {
     }
     expect((await asi.getExpiry("sdk-usdc"))! - before!).toBe(365n * 86400n);
   }, 180_000);
+
+  it("wraps an unwrapped name (approve this token + wrapETH2LD) and points a resolver-less name at the PublicResolver", async () => {
+    const { keccak256, toBytes } = await import("viem");
+    const { namehash } = await import("viem/ens");
+    const send = async (tx: { to: `0x${string}`; data: `0x${string}`; value: bigint }) => {
+      const h = await wallet.sendTransaction(tx);
+      expect((await pub.waitForTransactionReceipt({ hash: h })).status).toBe("success");
+    };
+    // unwrap sdk-usdc back to a bare ERC-721 held by the user, then clear its resolver
+    const nw = parseAbi(["function unwrapETH2LD(bytes32 labelhash, address registrant, address controller)"]);
+    const reg = parseAbi(["function setResolver(bytes32 node, address resolver)", "function resolver(bytes32 node) view returns (address)"]);
+    await send({ to: ASI_CONTRACTS.nameWrapper, value: 0n,
+      data: encodeFunctionData({ abi: nw, functionName: "unwrapETH2LD", args: [keccak256(toBytes("sdk-usdc")), user.address, user.address] }) });
+    await send({ to: ASI_CONTRACTS.registry, value: 0n,
+      data: encodeFunctionData({ abi: reg, functionName: "setResolver", args: [namehash("sdk-usdc.asi"), "0x0000000000000000000000000000000000000000"] }) });
+    expect(await asi.getOwner("sdk-usdc")).toEqual({ owner: user.address, wrapped: false });
+
+    await expect(asi.prepareWrap("sdk-usdc", SWEPT)).rejects.toThrow(/held by/);
+    await expect(asi.prepareWrap("never-registered-sdk-xyz", user.address)).rejects.toThrow(/not registered/);
+
+    const txs = await asi.prepareWrap("sdk-usdc.asi", user.address);
+    expect(txs.map((t) => t.to)).toEqual([ASI_CONTRACTS.baseRegistrar, ASI_CONTRACTS.nameWrapper]);
+    for (const tx of txs) await send(tx);
+
+    expect(await asi.getOwner("sdk-usdc")).toEqual({ owner: user.address, wrapped: true });
+    expect(await pub.readContract({ address: ASI_CONTRACTS.registry, abi: reg, functionName: "resolver", args: [namehash("sdk-usdc.asi")] }))
+      .toBe(ASI_CONTRACTS.publicResolver);
+    expect(await asi.getAddress("sdk-usdc")).toBe(user.address); // records survive the round trip
+    await expect(asi.prepareWrap("sdk-usdc", user.address)).rejects.toThrow(/already wrapped/);
+  }, 120_000);
 });

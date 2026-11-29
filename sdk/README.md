@@ -59,7 +59,12 @@ const txs = await asi.prepareRegister({ name, owner, records, secret, token: "US
 asi.prepareRenew({ name, years: 1 });
 asi.prepareSetRecords(name, { texts: { avatar: "ipfs://…" } });
 asi.prepareSetPrimaryName(name);       // primary on every EVM chain
+await asi.prepareWrap(name, holder);   // unwrapped name -> ERC-1155 with its onchain card
 ```
+
+Names that arrive unwrapped (trademark DNSSEC claim, direct ERC-721 transfer) show no card art on
+OpenSea or in wallets. `prepareWrap` returns an approval for that one token when missing, then the
+`wrapETH2LD` call; a name with no resolver is pointed at the .asi PublicResolver.
 
 ## Pricing (per year)
 

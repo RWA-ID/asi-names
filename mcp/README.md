@@ -27,10 +27,11 @@ no keys and never signs**: every write comes back as ready-to-sign steps, each w
 | `prepare_renew` | Renews any name through the NameWrapper, which keeps the expiry in sync. |
 | `prepare_set_records` | Sets addresses (all EVM chains or per chain), texts and the IPFS website. Only the wallet that controls the name can do this. |
 | `prepare_set_primary_name` | Sets the primary name on every EVM chain, and adds the address step first when the name doesn't resolve back to the wallet yet. |
+| `prepare_wrap` | Wraps a name that arrived unwrapped (DNSSEC claim, direct transfer) so it becomes the ERC-1155 with its onchain card: an approval for that one name, then the wrap. |
 | `resolve` | Returns addresses per chain, text records (marked untrusted), the website, owner and expiry. |
 | `reverse_lookup` | Returns the verified primary name of an address on a chain. |
-| `list_names` | Lists the names a wallet holds, after checking each owner onchain. |
-| `send_transaction` | Broadcasts a signed step. Only .asi contracts and USDC/USDT approvals to the .asi wrapped registrar are relayed. |
+| `list_names` | Lists the names a wallet holds, after checking each owner onchain, and flags unwrapped ones. |
+| `send_transaction` | Broadcasts a signed step. Only .asi contracts, USDC/USDT approvals to the .asi wrapped registrar and a name approval to the NameWrapper are relayed. |
 
 ## Safeguards
 

@@ -61,7 +61,7 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
     const t = await mcp.listTools();
     expect(t.tools.map((x) => x.name).sort()).toEqual([
       "check_name", "list_names", "prepare_register_complete", "prepare_registration", "prepare_renew",
-      "prepare_set_primary_name", "prepare_set_records", "resolve", "reverse_lookup", "send_transaction",
+      "prepare_set_primary_name", "prepare_set_records", "prepare_wrap", "resolve", "reverse_lookup", "send_transaction",
     ]);
   });
 
@@ -152,6 +152,17 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
   });
 
   it("a DNSSEC-claimed name without a resolver gets a setResolver step first", async () => {
+    // x402fi.asi was claimed via DNSSEC with no resolver, then wrapped with the PublicResolver on
+    // mainnet (2026-11-28). Clear its resolver on the fork to recreate the claimed state.
+    const { encodeFunctionData, parseAbi } = await import("viem");
+    const { namehash } = await import("viem/ens");
+    await anvil.impersonateAccount({ address: DEPLOYER });
+    await anvil.setBalance({ address: DEPLOYER, value: parseEther("1") });
+    const clear = await anvil.sendUnsignedTransaction({ from: DEPLOYER, to: "0xDbD333d657a56fA884Df3661B14460C8d9165b5E",
+      data: encodeFunctionData({ abi: parseAbi(["function setResolver(bytes32 node, address resolver)"]), functionName: "setResolver",
+        args: [namehash("x402fi.asi"), "0x0000000000000000000000000000000000000000"] }) });
+    expect((await anvil.waitForTransactionReceipt({ hash: clear })).status).toBe("success");
+
     const rec = await call("prepare_set_records", { name: "x402fi.asi", wallet: DEPLOYER, records: { texts: { url: "https://x402fi.dev" } } });
     expect(rec.error, JSON.stringify(rec.data)).toBe(false);
     expect(rec.data.steps.length).toBe(2);
@@ -164,4 +175,33 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
     }
     expect((await call("resolve", { name: "x402fi" })).data.text_records_untrusted.url).toBe("https://x402fi.dev");
   }, 60_000);
+
+  it("prepare_wrap: wraps an unwrapped name; the relay accepts only the approval to the NameWrapper", async () => {
+    const { encodeFunctionData, parseAbi, toBytes } = await import("viem");
+    const nw = parseAbi(["function unwrapETH2LD(bytes32 labelhash, address registrant, address controller)"]);
+    await anvil.impersonateAccount({ address: user.address });
+    const h = await anvil.sendUnsignedTransaction({ from: user.address, to: "0xDbD333d657a56fA884Df3661B14460C8d9165b5E",
+      data: encodeFunctionData({ abi: nw, functionName: "unwrapETH2LD", args: [keccak256(toBytes("mcp-e2e-usdc")), user.address, user.address] }) });
+    expect((await anvil.waitForTransactionReceipt({ hash: h })).status).toBe("success");
+    await anvil.stopImpersonatingAccount({ address: user.address });
+
+    const list = await call("list_names", { address: user.address });
+    expect(list.data.names.find((n: { name: string }) => n.name === "mcp-e2e-usdc.asi").wrapped).toBe(false);
+    expect(list.data.note).toMatch(/mcp-e2e-usdc\.asi is unwrapped.*prepare_wrap/);
+
+    expect((await call("prepare_wrap", { name: "mcp-e2e-usdc", wallet: DEPLOYER })).error).toBe(true);
+    const wrap = await call("prepare_wrap", { name: "mcp-e2e-usdc.asi", wallet: user.address });
+    expect(wrap.error, JSON.stringify(wrap.data)).toBe(false);
+    expect(wrap.data.steps.length).toBe(2);
+
+    // an approval of the same token to anyone else is not relayed
+    const approve = wrap.data.steps[0].transaction as Tx;
+    const evil = { ...approve, data: encodeFunctionData({ abi: parseAbi(["function approve(address to, uint256 id)"]), functionName: "approve",
+      args: [DEPLOYER, BigInt(keccak256(toBytes("mcp-e2e-usdc")))] }) };
+    expect((await call("send_transaction", { signed_transaction: await sign(evil) })).error).toBe(true);
+
+    await runSteps(wrap.data.steps);
+    expect((await call("resolve", { name: "mcp-e2e-usdc" })).data.wrapped).toBe(true);
+    expect((await call("prepare_wrap", { name: "mcp-e2e-usdc", wallet: user.address })).data.error).toMatch(/already wrapped/);
+  }, 120_000);
 });

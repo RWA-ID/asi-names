@@ -6,7 +6,7 @@ import { useWallet } from "@/lib/wallet";
 import { useAppKit } from "@reown/appkit/react";
 import { getAddress, isAddress, type Address } from "viem";
 import { namehash, type PaymentToken, type Records } from "@asi-names/sdk";
-import { asi, C, prepareWrap, resolverStep, shortAddr } from "@/lib/asi";
+import { asi, C, resolverStep, shortAddr } from "@/lib/asi";
 import { useSteps } from "@/lib/tx";
 import { Steps } from "@/components/Steps";
 import { NameCard } from "@/components/NameCard";
@@ -113,7 +113,7 @@ export function NameView() {
         {info && !info.wrapped && info.owner && !info.reserved && sld && (
           <div className="glass max-w-[400px] p-5 text-[15px] leading-relaxed text-muted">
             This name is <b className="text-white">unwrapped</b>, so wallets and OpenSea can&rsquo;t show its card.
-            {mine ? <CtaButton className="mt-4 !w-full" onClick={() => doRun(() => prepareWrap(name, address!), `${name} is wrapped. Its card now shows on OpenSea.`)} disabled={busy}>Wrap to show your card</CtaButton>
+            {mine ? <CtaButton className="mt-4 !w-full" onClick={() => doRun(() => asi.prepareWrap(name, address!), `${name} is wrapped. Its card now shows on OpenSea.`)} disabled={busy}>Wrap to show your card</CtaButton>
               : <span> Its owner can wrap it here.</span>}
           </div>
         )}

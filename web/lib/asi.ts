@@ -30,20 +30,6 @@ export async function cardSvg(name: string): Promise<string> {
   return publicClient.readContract({ address: C.metadataService, abi: metaAbi, functionName: "svg", args: [name] });
 }
 
-/** Steps to wrap an unwrapped .asi 2LD so it carries the card art (approval only if missing). */
-export async function prepareWrap(name: string, owner: Address): Promise<TxRequest[]> {
-  const label = name.split(".")[0]!;
-  const approved = await publicClient.readContract({ address: C.baseRegistrar, abi: baseAbi, functionName: "isApprovedForAll", args: [owner, C.nameWrapper] });
-  const txs: TxRequest[] = [];
-  if (!approved) {
-    txs.push({ to: C.baseRegistrar, value: 0n, chainId: 1, description: "Allow the NameWrapper to wrap your names",
-      data: encodeFunctionData({ abi: baseAbi, functionName: "setApprovalForAll", args: [C.nameWrapper, true] }) });
-  }
-  txs.push({ to: C.nameWrapper, value: 0n, chainId: 1, description: `Wrap ${name}`,
-    data: encodeFunctionData({ abi: wrapperAbi, functionName: "wrapETH2LD", args: [label, owner, 0, C.publicResolver] }) });
-  return txs;
-}
-
 /** setResolver step if the name has no resolver yet (e.g. names claimed via DNSSEC). Null if not needed. */
 export async function resolverStep(name: string, wrapped: boolean): Promise<TxRequest | null> {
   const node = namehash(name);

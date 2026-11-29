@@ -1,20 +1,30 @@
 "use client";
-import { useAccount } from "wagmi";
-import { useAppKitAccount } from "@reown/appkit/react";
+import { useMemo } from "react";
+import { createWalletClient, custom, getAddress, isAddress, type Address, type EIP1193Provider, type WalletClient } from "viem";
+import { mainnet } from "viem/chains";
+import { useAppKitAccount, useAppKitProvider } from "@reown/appkit/react";
 
 /**
- * Wallet state for pages. wagmi's status can stay "reconnecting" forever when no wallet is
- * around (seen live on 2026-11-29), which left a dead "Reconnecting…" button. AppKit's status
- * settles correctly, so it decides connected/reconnecting; wagmi supplies the address that
- * the wallet client signs with.
+ * Wallet state for pages, taken from AppKit, never from wagmi's session.
+ *
+ * wagmi's reconnect checks every connector in turn, and an injected wallet whose eth_accounts
+ * never answers (Rabby did this on 2026-11-29: isAuthorized() hung >4 s) leaves wagmi stuck in
+ * "connecting"/"reconnecting" forever: no address, no wallet client, "Connect wallet" shown to a
+ * wallet that is connected. AppKit restores its own session independently, so its status,
+ * address and EIP-1193 provider decide everything here.
  */
-export function useWallet() {
-  const { address: wagmiAddress, status: wagmiStatus } = useAccount();
-  const { status } = useAppKitAccount();
-  const connected = status === "connected" && wagmiStatus === "connected" && !!wagmiAddress;
+export function useWallet(): { address: Address | undefined; connected: boolean; reconnecting: boolean; walletClient: WalletClient | null } {
+  const { address: raw, status } = useAppKitAccount({ namespace: "eip155" });
+  const { walletProvider } = useAppKitProvider<EIP1193Provider>("eip155");
+  const address = status === "connected" && raw && isAddress(raw) ? getAddress(raw) : undefined;
+  const walletClient = useMemo(
+    () => (address && walletProvider ? createWalletClient({ account: address, chain: mainnet, transport: custom(walletProvider) }) : null),
+    [address, walletProvider],
+  );
   return {
-    address: connected ? wagmiAddress : undefined,
-    connected,
+    address,
+    connected: !!address,
     reconnecting: status === "reconnecting" || status === "connecting",
+    walletClient,
   };
 }

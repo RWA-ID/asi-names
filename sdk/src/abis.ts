@@ -50,10 +50,14 @@ export const baseRegistrarAbi = parseAbi([
   "function nameExpires(uint256 id) view returns (uint256)",
   "function ownerOf(uint256 id) view returns (address)",
   "function available(uint256 id) view returns (bool)",
+  "function getApproved(uint256 id) view returns (address)",
+  "function isApprovedForAll(address owner, address operator) view returns (bool)",
+  "function approve(address to, uint256 id)",
 ]);
 
 export const nameWrapperAbi = parseAbi([
   "function getData(uint256 id) view returns (address owner, uint32 fuses, uint64 expiry)",
+  "function wrapETH2LD(string label, address wrappedOwner, uint16 ownerControlledFuses, address resolver) returns (uint64 expiry)",
   "function uri(uint256 id) view returns (string)",
 ]);
 
