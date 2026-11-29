@@ -46,7 +46,7 @@
     },
     {
       "file": "deployments/safe-batch-04-names-asi-contenthash.json",
-      "status": "pending signature",
+      "status": "executed 2026-11-29 (verified: names.asi -> ipfs://bafybeibmq\u2026vtfi via SDK and MCP)",
       "what": "names.asi contenthash -> ipfs://bafybeibmq\u2026vtfi (fork-simulated OK, 106k gas, resolves back via SDK)"
     }
   ],
