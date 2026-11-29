@@ -2,6 +2,9 @@
 broadcast/
 cache/
 lib/
+mcp/.wrangler/
+mcp/dist/
+mcp/node_modules/
 node_modules/
 out/
 sdk/dist/

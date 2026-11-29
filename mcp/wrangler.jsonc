@@ -1,0 +1,9 @@
+{
+  // .asi MCP: stateless Streamable HTTP at /mcp. Keep workers_dev on: MCP URLs live in clients' configs.
+  "name": "asi-mcp",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true
+  // secret: RPC_URL (mainnet, e.g. Alchemy). Falls back to a public RPC.
+}
