@@ -4,6 +4,7 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true
+  "workers_dev": true,
+  "routes": [{ "pattern": "mcp.asinames.xyz", "custom_domain": true }]
   // secret: RPC_URL (mainnet, e.g. Alchemy). Falls back to a public RPC.
 }

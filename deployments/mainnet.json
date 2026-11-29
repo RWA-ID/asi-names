@@ -33,6 +33,17 @@
     {
       "file": "deployments/safe-batch-01-card-art-and-wrapped-registrar.json",
       "status": "executed 2026-11-28"
+    },
+    {
+      "file": "deployments/safe-batch-02-reserve-infra-labels.json",
+      "status": "pending signature",
+      "what": "reserve+assign 27 labels (names, asinames, asidomains + TLD/infra look-alikes) to the Safe until 2028-01-27; fork-simulated OK 5.19M gas"
     }
-  ]
+  ],
+  "mcp": {
+    "url": "https://mcp.asinames.xyz/mcp",
+    "workersDev": "https://asi-mcp.dmpay.workers.dev/mcp",
+    "npm": "@asi-names/mcp@0.1.0"
+  },
+  "sdk": "@asi-names/sdk@0.1.1"
 }

@@ -4,8 +4,13 @@
   "description": "MCP server for .asi names: AI agents check, register, renew and resolve .asi names (Ethereum mainnet, resolves on every EVM chain). Holds no keys; returns transactions to sign.",
   "license": "MIT",
   "type": "module",
-  "bin": { "asi-mcp": "dist/stdio.js" },
-  "files": ["dist", "README.md"],
+  "bin": {
+    "asi-mcp": "dist/stdio.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
@@ -28,6 +33,17 @@
     "vitest": "2.1.8",
     "wrangler": "4.144.0"
   },
-  "keywords": ["mcp", "asi", "ens", "ai-agents", "names", "ethereum"],
-  "repository": { "type": "git", "url": "https://github.com/RWA-ID/asi-names", "directory": "mcp" }
+  "keywords": [
+    "mcp",
+    "asi",
+    "ens",
+    "ai-agents",
+    "names",
+    "ethereum"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RWA-ID/asi-names.git",
+    "directory": "mcp"
+  }
 }
