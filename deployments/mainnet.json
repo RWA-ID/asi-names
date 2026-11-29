@@ -26,5 +26,11 @@
     "optimizerRuns": 1200,
     "evmVersion": "cancun"
   },
-  "etherscanVerified": true
+  "etherscanVerified": true,
+  "ASIMetadataService": "0x5591A2B89769aEE3B2bA481830A54a393E02A2c8",
+  "pendingSafeTx": {
+    "to": "0xDbD333d657a56fA884Df3661B14460C8d9165b5E",
+    "fn": "setMetadataService(0x5591A2B89769aEE3B2bA481830A54a393E02A2c8)",
+    "data": "0x1534e1770000000000000000000000005591a2b89769aee3b2ba481830a54a393e02a2c8"
+  }
 }
