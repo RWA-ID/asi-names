@@ -1,0 +1,84 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useAppKit, useAppKitAccount } from "@reown/appkit/react";
+import { Ring } from "./Logo";
+import { shortAddr } from "@/lib/asi";
+
+const MENU = [
+  { href: "/register/", label: "Register a name" },
+  { href: "/names/", label: "My names" },
+  { href: "/#pricing", label: "Pricing" },
+  { href: "/developers/", label: "Developers: SDK & MCP" },
+  { href: "/#faq", label: "FAQ" },
+];
+const CTA = [
+  { href: "/register/", label: "Register", sub: "Find and claim a .asi name" },
+  { href: "/names/", label: "Renew", sub: "Extend a name you hold" },
+  { href: "/names/", label: "Manage names", sub: "Records, primary name, card" },
+];
+
+function useClickAway(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const on = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    document.addEventListener("mousedown", on); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", on); document.removeEventListener("keydown", key); };
+  }, [open, close]);
+  return ref;
+}
+
+export function Nav({ overlay = false }: { overlay?: boolean }) {
+  const [menu, setMenu] = useState(false);
+  const [cta, setCta] = useState(false);
+  const menuRef = useClickAway(menu, () => setMenu(false));
+  const ctaRef = useClickAway(cta, () => setCta(false));
+  const { open } = useAppKit();
+  const { address, status } = useAppKitAccount();
+
+  return (
+    <header className={`z-30 flex flex-wrap items-start gap-[10px] p-4 md:p-5 ${overlay ? "relative min-[720px]:absolute min-[720px]:left-0 min-[720px]:top-0 min-[720px]:max-w-[calc(100%-560px)] min-[1100px]:max-w-[60%]" : "relative"}`}>
+      <div ref={menuRef} className="relative">
+        <div className="flex h-[60px] items-stretch rounded-[6px]" style={{ background: "var(--color-pill)" }}>
+          <Link href="/" className="flex items-center gap-3 border-r border-white/12 px-6 text-[20px] font-medium tracking-[.02em] md:text-[22px]">
+            <Ring /> ASI NAMES
+          </Link>
+          <button aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="flex w-[72px] flex-col items-center justify-center gap-[6px] md:w-[96px]">
+            <span className="block h-[1.5px] w-[34px] bg-white transition-transform" style={{ transform: menu ? "translateY(3.75px) rotate(45deg)" : "" }} />
+            <span className="block h-[1.5px] w-[34px] bg-white transition-transform" style={{ transform: menu ? "translateY(-3.75px) rotate(-45deg)" : "" }} />
+          </button>
+        </div>
+        {menu && (
+          <nav className="glass absolute left-0 top-[70px] w-[300px] p-2 shadow-2xl" onClick={() => setMenu(false)}>
+            {MENU.map((m) => (
+              <Link key={m.label} href={m.href} className="block rounded-[4px] px-4 py-3 text-[17px] hover:bg-white/10">{m.label}</Link>
+            ))}
+          </nav>
+        )}
+      </div>
+
+      <div ref={ctaRef} className="relative">
+        <button onClick={() => setCta((v) => !v)} aria-expanded={cta} className="btn-accent relative flex h-[60px] w-[220px] flex-col justify-between px-[14px] py-[12px] text-left text-[16px] md:w-[300px]">
+          <span>Register a name</span>
+          <svg className={`absolute bottom-3 right-3 transition-transform ${cta ? "rotate-180" : ""}`} width="12" height="8" viewBox="0 0 12 8" aria-hidden><path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
+        </button>
+        {cta && (
+          <div className="glass absolute left-0 top-[70px] z-40 w-[300px] p-2 shadow-2xl" onClick={() => setCta(false)}>
+            {CTA.map((c) => (
+              <Link key={c.label} href={c.href} className="block rounded-[4px] px-4 py-3 hover:bg-white/10">
+                <div className="text-[17px]">{c.label}</div>
+                <div className="mono text-[12px] text-faint">{c.sub}</div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <button onClick={() => open()} className="btn-ghost mono h-[60px] px-5 text-[13px] tracking-[.06em] text-muted hover:text-white">
+        {status === "connected" && address ? shortAddr(address) : status === "reconnecting" || status === "connecting" ? "Reconnecting…" : "Connect wallet"}
+      </button>
+    </header>
+  );
+}

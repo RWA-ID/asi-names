@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Design tokens: handoff 1b "Neon" */
+@theme {
+  --color-navy-900: #04062e;
+  --color-navy-800: #070b55;
+  --color-blue-700: #0c1596;
+  --color-blue-500: #1d2fd6;
+  --color-accent: #ff6a3d;
+  --color-muted: #c9d0ff;
+  --color-faint: #aab3ff;
+  --color-panel: rgba(40, 50, 140, 0.42);
+  --color-pill: rgba(30, 40, 110, 0.75);
+  --color-field: rgba(4, 6, 46, 0.6);
+  --font-sans: var(--font-hanken), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --radius-panel: 6px;
+}
+
+html { background: #04062e; color-scheme: dark; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: #fff;
+  font-family: var(--font-sans);
+  background: radial-gradient(ellipse 80% 70% at 38% 58%, #1d2fd6 0%, #0c1596 36%, #070b55 72%, #04062e 100%) fixed;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: #ff6a3d; color: #04062e; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid #ff6a3d; outline-offset: 2px; }
+
+.glass { background: var(--color-panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 6px; }
+.field { background: var(--color-field); border: 1px solid rgba(255,255,255,.18); border-radius: 6px; }
+.btn-accent { background: #ff6a3d; color: #04062e; border-radius: 6px; font-weight: 500; }
+.btn-accent:hover { background: #ff7f58; }
+.btn-white { background: #fff; color: #070b55; border-radius: 4px; font-weight: 500; }
+.btn-ghost { border: 1px solid rgba(255,255,255,.28); border-radius: 6px; }
+.btn-ghost:hover { border-color: #fff; }
+.mono { font-family: var(--font-mono); }
+.prose-legal h2 { font-size: 1.35rem; font-weight: 500; margin: 2.2rem 0 .7rem; }
+.prose-legal p, .prose-legal li { color: #dfe3ff; line-height: 1.7; }
+.prose-legal ul { list-style: disc; padding-left: 1.3rem; margin: .5rem 0; }
+.prose-legal li { margin: .25rem 0; }
+.prose-legal a { color: #ff6a3d; text-decoration: underline; text-underline-offset: 3px; }
+.prose-legal code { font-family: var(--font-mono); font-size: .85em; color: #c9d0ff; }
