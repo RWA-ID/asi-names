@@ -1,0 +1,31 @@
+{
+  "version": "0.1.0",
+  "description": "Send to .asi names on Ethereum and every EVM chain, and see .asi primary names. Fully onchain, no gateway.",
+  "proposedName": "ASI Names",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RWA-ID/asi-names.git",
+    "directory": "snap"
+  },
+  "source": {
+    "shasum": "utXI6A2t9atPPoJQLj4uam0DzvNGd4rbH7BZc6LnvhY=",
+    "location": {
+      "npm": {
+        "filePath": "dist/bundle.js",
+        "iconPath": "images/icon.svg",
+        "packageName": "@asi-names/snap",
+        "registry": "https://registry.npmjs.org/"
+      }
+    }
+  },
+  "initialPermissions": {
+    "endowment:name-lookup": {
+      "matchers": {
+        "tlds": ["asi"]
+      }
+    },
+    "endowment:network-access": {}
+  },
+  "platformVersion": "13.0.0",
+  "manifestVersion": "0.1"
+}

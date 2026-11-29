@@ -1,0 +1,45 @@
+{
+  "name": "@asi-names/snap",
+  "version": "0.1.0",
+  "description": "Resolve .asi names in MetaMask: send to myagent.asi on Ethereum and every EVM chain, and see .asi primary names for addresses. Fully onchain via the .asi UniversalResolver.",
+  "license": "MIT",
+  "homepage": "https://asinames.xyz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RWA-ID/asi-names.git",
+    "directory": "snap"
+  },
+  "keywords": [
+    "metamask",
+    "snap",
+    "name-resolution",
+    "asi",
+    "ens"
+  ],
+  "main": "./dist/bundle.js",
+  "files": [
+    "dist/",
+    "images/",
+    "snap.manifest.json"
+  ],
+  "scripts": {
+    "build": "mm-snap build",
+    "serve": "mm-snap serve",
+    "start": "mm-snap watch",
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@asi-names/sdk": "0.1.2",
+    "@metamask/snaps-sdk": "13.0.0",
+    "viem": "2.57.1"
+  },
+  "devDependencies": {
+    "@metamask/snaps-cli": "8.4.1",
+    "@metamask/snaps-jest": "10.2.4",
+    "@types/jest": "29.5.14",
+    "jest": "29.7.0",
+    "ts-jest": "29.4.15",
+    "typescript": "5.9.3"
+  }
+}
