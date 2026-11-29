@@ -41,7 +41,7 @@
     },
     {
       "file": "deployments/safe-batch-03-wrap-safe-names.json",
-      "status": "pending signature",
+      "status": "executed 2026-11-29 (verified: 27/27 wrapped, owned by the Safe, PublicResolver set)",
       "what": "wrap the Safe's 27 names (card art) + set PublicResolver; fork-simulated OK 4.5M gas"
     }
   ],
