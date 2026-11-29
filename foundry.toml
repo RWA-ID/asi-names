@@ -9,7 +9,7 @@ evm_version = "cancun"
 optimizer = true
 optimizer_runs = 1200 # = mainnet deployment; NameWrapper exceeds 24KB at higher runs
 via_ir = false
-fs_permissions = [{ access = "read", path = "./" }]
+fs_permissions = [{ access = "read", path = "./" }, { access = "write", path = "./out" }]
 
 [fmt]
 line_length = 100
