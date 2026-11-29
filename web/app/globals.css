@@ -38,6 +38,22 @@ a { color: inherit; }
 .btn-ghost { border: 1px solid rgba(255,255,255,.28); border-radius: 6px; }
 .btn-ghost:hover { border-color: #fff; }
 .mono { font-family: var(--font-mono); }
+/* CodePanel syntax colors */
+.code .k { color: #ff6a3d; } .code .s { color: #ffb59a; } .code .f { color: #fff; }
+.code .n { color: #78e6ff; } .code .c { color: #6b74c9; } .code .ok { color: #9dffc8; }
+/* Depth behind the homepage sections (handoff 1a) */
+.home-depth { position: relative; }
+.home-depth::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 320px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 320px);
+  background:
+    radial-gradient(ellipse 55% 22% at 18% 4%, rgba(29,47,214,.85) 0%, rgba(29,47,214,0) 70%),
+    radial-gradient(ellipse 50% 16% at 86% 30%, #1626c4 0%, rgba(22,38,196,0) 70%),
+    radial-gradient(ellipse 60% 18% at 30% 62%, #1424b8 0%, rgba(20,36,184,0) 70%),
+    radial-gradient(ellipse 60% 14% at 70% 88%, #1d2fd6 0%, rgba(29,47,214,0) 70%),
+    linear-gradient(180deg, rgba(12,21,150,0) 0%, #070b55 22%, #060a4a 70%, #04062e 100%);
+}
 .prose-legal h2 { font-size: 1.35rem; font-weight: 500; margin: 2.2rem 0 .7rem; }
 .prose-legal p, .prose-legal li { color: #dfe3ff; line-height: 1.7; }
 .prose-legal ul { list-style: disc; padding-left: 1.3rem; margin: .5rem 0; }

@@ -3,7 +3,25 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAppKit, useAppKitAccount } from "@reown/appkit/react";
 import { Ring } from "./Logo";
-import { shortAddr } from "@/lib/asi";
+import { asi, publicClient, shortAddr } from "@/lib/asi";
+
+/** The wallet's .asi primary name if set, else its ENS primary name (both verified forward + reverse). */
+function usePrimaryName(address?: string) {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    setName(null);
+    if (!address?.startsWith("0x")) return;
+    const addr = address as `0x${string}`;
+    let live = true;
+    (async () => {
+      const asiName = await asi.getName(addr).catch(() => null);
+      const n = asiName ?? (await publicClient.getEnsName({ address: addr }).catch(() => null));
+      if (live) setName(n);
+    })();
+    return () => { live = false; };
+  }, [address]);
+  return name;
+}
 
 const MENU = [
   { href: "/register/", label: "Register a name" },
@@ -37,6 +55,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
   const ctaRef = useClickAway(cta, () => setCta(false));
   const { open } = useAppKit();
   const { address, status } = useAppKitAccount();
+  const primary = usePrimaryName(status === "connected" ? address : undefined);
 
   return (
     <header className={`z-30 flex flex-wrap items-start gap-[10px] p-4 md:p-5 ${overlay ? "relative min-[720px]:absolute min-[720px]:left-0 min-[720px]:top-0 min-[720px]:max-w-[calc(100%-560px)] min-[1100px]:max-w-[60%]" : "relative"}`}>
@@ -76,8 +95,8 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
         )}
       </div>
 
-      <button onClick={() => open()} className="btn-ghost mono h-[60px] px-5 text-[13px] tracking-[.06em] text-muted hover:text-white">
-        {status === "connected" && address ? shortAddr(address) : status === "reconnecting" || status === "connecting" ? "Reconnecting…" : "Connect wallet"}
+      <button onClick={() => open()} title={address} className="btn-ghost mono h-[60px] max-w-[260px] truncate px-5 text-[13px] tracking-[.06em] text-muted hover:text-white">
+        {status === "connected" && address ? (primary ?? shortAddr(address)) : status === "reconnecting" || status === "connecting" ? "Reconnecting…" : "Connect wallet"}
       </button>
     </header>
   );

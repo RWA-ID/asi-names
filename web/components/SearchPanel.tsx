@@ -41,7 +41,9 @@ export function useNameStatus(input: string) {
   return status;
 }
 
-export function SearchPanel({ className = "", compact = false }: { className?: string; compact?: boolean }) {
+const DOT = { idle: "#aab3ff", ok: "#9dffc8", warn: "#ffd27a", bad: "#ff9a8a" } as const;
+
+export function SearchPanel({ className = "", compact = false, dot = false }: { className?: string; compact?: boolean; dot?: boolean }) {
   const [q, setQ] = useState("");
   const status = useNameStatus(q);
   const router = useRouter();
@@ -70,7 +72,10 @@ export function SearchPanel({ className = "", compact = false }: { className?: s
         <span className="text-[20px] text-accent">.asi</span>
         <button type="submit" className="btn-white px-[18px] py-[12px] text-[16px]">Search</button>
       </form>
-      <div aria-live="polite" className={`mono text-[14px] ${tone}`}>{status.text}</div>
+      <div aria-live="polite" className={`mono flex items-center gap-[10px] text-[14px] ${dot ? "text-muted" : tone}`}>
+        {dot && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: DOT[status.tone] }} />}
+        {status.text}
+      </div>
     </div>
   );
 }

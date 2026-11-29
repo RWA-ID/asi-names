@@ -4,14 +4,17 @@ import { SITE } from "@/lib/site";
 
 export function Footer() {
   return (
-    <footer className="relative z-10 mt-24 border-t border-white/10 px-4 py-12 md:px-7" style={{ background: "rgba(4,6,46,.55)" }}>
-      <div className="mx-auto grid max-w-[1380px] gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+    <footer className="relative z-10 border-t border-white/10 px-4 pb-7 pt-14 md:px-7" style={{ background: "rgba(4,6,46,.55)" }}>
+      <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-3 text-[20px] font-medium tracking-[.02em]"><Ring /> ASI NAMES</div>
           <p className="mt-4 max-w-[360px] text-[15px] leading-relaxed text-muted">Onchain .asi names on Ethereum mainnet. One name, every EVM chain. No gateways, no CCIP.</p>
-          <a href={SITE.xUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-[6px] border border-white/20 px-3 py-2 text-[14px] hover:border-white" aria-label={`ASI Names on X (@${SITE.x})`}>
-            <XLogo /> @{SITE.x}
-          </a>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <a href={SITE.xUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 px-3 py-2 text-[14px] hover:border-white" aria-label={`ASI Names on X (@${SITE.x})`}>
+              <XLogo /> @{SITE.x}
+            </a>
+            <span title="This site is mirrored on IPFS at names.asi" className="mono inline-flex items-center rounded-[6px] border border-white/20 px-3 py-2 text-[14px]">{SITE.ipfsMirror}</span>
+          </div>
         </div>
         <div>
           <div className="mono mb-3 text-[12px] tracking-[.08em] text-faint">NAMES</div>
@@ -41,7 +44,8 @@ export function Footer() {
           </ul>
         </div>
       </div>
-      <div className="mono mx-auto mt-10 flex max-w-[1380px] flex-wrap justify-between gap-3 text-[12px] tracking-[.06em] text-faint">
+      <div aria-hidden className="mt-12 select-none overflow-hidden whitespace-nowrap text-[clamp(64px,16.4vw,236px)] leading-[0.8] tracking-[-0.06em] text-white/6">ASI NAMES</div>
+      <div className="mono mt-10 flex flex-wrap justify-between gap-3 text-[12px] tracking-[.06em] text-faint">
         <span>© {new Date().getFullYear()} ASI Names · Not affiliated with ICANN, ENS Labs or the ENS DAO.</span>
         <span>ENSIP-11 · ENSIP-19 · ERC-1155</span>
       </div>

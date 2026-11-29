@@ -5,7 +5,7 @@ import { SearchPanel } from "./SearchPanel";
 const CALLOUTS = [
   { label: ["Every EVM", "chain"], href: "/#every-chain", pos: { left: 360, top: 300 } },
   { label: ["Agent-native", "via MCP"], href: "/developers/#mcp", pos: { left: 560, top: 420 } },
-  { label: ["No gateways,", "no CCIP"], href: "/#onchain", pos: { left: 760, top: 520 } },
+  { label: ["No gateways,", "no CCIP"], href: "/#onchain", pos: { left: 600, top: 215 } },
 ];
 
 function Callout({ label, href }: { label: string[]; href: string }) {
@@ -35,7 +35,7 @@ export function Hero() {
         ))}
       </div>
 
-      <h1 className="relative z-10 px-5 pt-6 text-left font-normal leading-[0.94] tracking-[-0.05em] text-[clamp(56px,13vw,96px)] min-[720px]:absolute min-[720px]:right-[28px] min-[720px]:top-[10px] min-[720px]:p-0 min-[720px]:text-right min-[720px]:text-[clamp(64px,9.4vw,136px)]">
+      <h1 className="relative z-10 px-5 pt-6 text-left font-normal leading-[0.94] tracking-[-0.05em] text-[clamp(56px,13vw,96px)] min-[720px]:absolute min-[720px]:right-[28px] min-[720px]:top-[10px] min-[720px]:p-0 min-[720px]:text-right min-[720px]:text-[clamp(64px,min(10.5vw,22svh),190px)]">
         <span className="text-accent">Onchain</span><br />names for<br />AI agents
       </h1>
 
