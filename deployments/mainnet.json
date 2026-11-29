@@ -38,6 +38,11 @@
       "file": "deployments/safe-batch-02-reserve-infra-labels.json",
       "status": "executed 2026-11-28 (verified: 27 names owned by the Safe)",
       "what": "reserve+assign 27 labels (names, asinames, asidomains + TLD/infra look-alikes) to the Safe until 2028-01-27; fork-simulated OK 5.19M gas"
+    },
+    {
+      "file": "deployments/safe-batch-03-wrap-safe-names.json",
+      "status": "pending signature",
+      "what": "wrap the Safe's 27 names (card art) + set PublicResolver; fork-simulated OK 4.5M gas"
     }
   ],
   "mcp": {
