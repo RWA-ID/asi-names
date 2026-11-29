@@ -1,0 +1,110 @@
+// Full flow on an anvil mainnet fork: Safe batch 01, then register -> resolve -> primary name.
+//   FORK=1 npx vitest run test/fork.test.ts
+import { spawn, type ChildProcess } from "node:child_process";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createPublicClient, createTestClient, createWalletClient, encodeFunctionData, http, parseAbi, parseEther, publicActions, type PublicClient } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { mainnet } from "viem/chains";
+import { ASI_CONTRACTS, createAsiClient, registerName } from "../src/index.js";
+
+const PORT = 8546;
+const RPC = `http://127.0.0.1:${PORT}`;
+const SAFE = "0x589198Af132Aa196866478677535EE2F343a945C" as const;
+const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" as const;
+// Fresh key: anvil's public default accounts carry EIP-7702 delegations on mainnet.
+const user = privateKeyToAccount(generatePrivateKey());
+const SWEPT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266" as const;
+
+let anvil: ChildProcess;
+const chain = { ...mainnet, rpcUrls: { default: { http: [RPC] } } };
+const test = createTestClient({ chain, mode: "anvil", transport: http(RPC) }).extend(publicActions);
+const pub = createPublicClient({ chain, transport: http(RPC) }) as PublicClient;
+const wallet = createWalletClient({ chain, account: user, transport: http(RPC) });
+const asi = createAsiClient({ publicClient: pub });
+
+describe.runIf(process.env.FORK)("fork e2e", () => {
+  beforeAll(async () => {
+    anvil = spawn("anvil", ["--fork-url", process.env.RPC_URL ?? "https://ethereum-rpc.publicnode.com", "--port", String(PORT), "--silent"]);
+    for (let i = 0; i < 60; i++) {
+      try { await pub.getBlockNumber(); break; } catch { await new Promise((r) => setTimeout(r, 1000)); }
+    }
+    // Safe batch 01 (pending on mainnet): wrapped registrar as NameWrapper controller + card art
+    await test.impersonateAccount({ address: SAFE });
+    await test.setBalance({ address: SAFE, value: parseEther("1") });
+    const nw = parseAbi(["function setController(address,bool)", "function setMetadataService(address)"]);
+    for (const data of [
+      encodeFunctionData({ abi: nw, functionName: "setController", args: [ASI_CONTRACTS.wrappedRegistrar, true] }),
+      encodeFunctionData({ abi: nw, functionName: "setMetadataService", args: [ASI_CONTRACTS.metadataService] }),
+    ]) {
+      const h = await test.sendUnsignedTransaction({ from: SAFE, to: ASI_CONTRACTS.nameWrapper, data });
+      expect((await test.waitForTransactionReceipt({ hash: h })).status).toBe("success");
+    }
+    await test.setBalance({ address: user.address, value: parseEther("10") });
+  }, 120_000);
+
+  afterAll(() => anvil?.kill());
+
+  const fastForward = async (p: { step: string }) => {
+    if (p.step === "waiting") { await test.increaseTime({ seconds: 70 }); await test.mine({ blocks: 1 }); }
+  };
+
+  it("registers a wrapped name with ETH, with records, and resolves it on every chain", async () => {
+    const r = await registerName(asi, wallet, {
+      name: "sdk-e2e-agent",
+      years: 1,
+      records: {
+        address: user.address,
+        chainAddresses: { 8453: "0x000000000000000000000000000000000000bEEF" },
+        texts: { description: "e2e", url: "https://example.com" },
+        contenthash: "ipfs://QmRAQB6YaCyidP37UdDnjFY5vQuiBrcqdyoW1CuDgwxkD4",
+      },
+    }, fastForward);
+    expect(r.hashes.length).toBe(2);
+
+    expect(await asi.getOwner("sdk-e2e-agent.asi")).toEqual({ owner: user.address, wrapped: true });
+    expect(await asi.getAddress("sdk-e2e-agent.asi")).toBe(user.address);
+    expect(await asi.getAddress("sdk-e2e-agent.asi", { chainId: 42161 })).toBe(user.address); // default record
+    expect(await asi.getAddress("sdk-e2e-agent.asi", { chainId: 8453 })).toBe("0x000000000000000000000000000000000000bEEF");
+    expect(await asi.getText("sdk-e2e-agent.asi", "url")).toBe("https://example.com");
+    expect(await asi.getText("sdk-e2e-agent.asi", "missing")).toBeNull();
+    expect(await asi.getContenthash("sdk-e2e-agent.asi")).toMatch(/^ipfs:\/\/bafy/);
+    expect(await asi.isAvailable("sdk-e2e-agent")).toBe(false);
+
+    const uri = await pub.readContract({ address: ASI_CONTRACTS.nameWrapper, abi: parseAbi(["function uri(uint256) view returns (string)"]),
+      functionName: "uri", args: [BigInt((await import("viem/ens")).namehash("sdk-e2e-agent.asi"))] });
+    const meta = JSON.parse(Buffer.from(uri.split(",")[1]!, "base64").toString());
+    expect(meta.name).toBe("sdk-e2e-agent.asi");
+    expect(meta.image.startsWith("data:image/svg+xml;base64,")).toBe(true);
+  }, 180_000);
+
+  it("refuses before the commit when the owner cannot receive the wrapped token", async () => {
+    expect(await asi.canReceiveWrapped(SWEPT)).toBe(false);
+    expect(await asi.canReceiveWrapped(user.address)).toBe(true);
+    expect(await asi.canReceiveWrapped(SAFE)).toBe(true); // Safe accepts ERC-1155
+    await expect(registerName(asi, wallet, { name: "sdk-swept", owner: SWEPT }, fastForward)).rejects.toThrow(/does not accept ERC-1155/);
+  }, 60_000);
+
+  it("sets the primary name for every EVM chain", async () => {
+    const tx = asi.prepareSetPrimaryName("sdk-e2e-agent.asi");
+    const h = await wallet.sendTransaction({ to: tx.to, data: tx.data, value: tx.value });
+    expect((await pub.waitForTransactionReceipt({ hash: h })).status).toBe("success");
+    expect(await asi.getName(user.address)).toBe("sdk-e2e-agent.asi");
+    expect(await asi.getName(user.address, { chainId: 42161 })).toBe("sdk-e2e-agent.asi");
+  }, 60_000);
+
+  it("registers with USDC (approve + register) and renews through the wrapper", async () => {
+    // fund the user with USDC by impersonating a large holder is brittle; mint via storage instead
+    const slot = (await import("viem")).keccak256((await import("viem")).encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [user.address, 9n]));
+    await test.setStorageAt({ address: USDC, index: slot, value: ("0x" + (1_000_000_000n).toString(16).padStart(64, "0")) as `0x${string}` });
+    const r = await registerName(asi, wallet, { name: "sdk-usdc", years: 1, token: "USDC", records: { address: user.address } }, fastForward);
+    expect(r.hashes.length).toBe(3); // commit, approve, register
+    expect((await asi.getOwner("sdk-usdc")).owner).toBe(user.address);
+
+    const before = await asi.getExpiry("sdk-usdc");
+    for (const tx of await asi.prepareRenew({ name: "sdk-usdc", years: 1 })) {
+      const h = await wallet.sendTransaction({ to: tx.to, data: tx.data, value: tx.value });
+      expect((await pub.waitForTransactionReceipt({ hash: h })).status).toBe("success");
+    }
+    expect((await asi.getExpiry("sdk-usdc"))! - before!).toBe(365n * 86400n);
+  }, 180_000);
+});

@@ -1,6 +1,8 @@
+.env
+broadcast/
+cache/
+lib/
 node_modules/
 out/
-cache/
-broadcast/
-.env
-lib/
+sdk/dist/
+sdk/node_modules/
