@@ -28,12 +28,11 @@
   },
   "etherscanVerified": true,
   "ASIMetadataService": "0x5591A2B89769aEE3B2bA481830A54a393E02A2c8",
-  "pendingSafeTx": {
-    "batchFile": "deployments/safe-batch-01-card-art-and-wrapped-registrar.json",
-    "calls": [
-      "NameWrapper.setController(0xc8280A388469E1f619cef154bDba6E67465f30d8,true)",
-      "NameWrapper.setMetadataService(0x5591A2B89769aEE3B2bA481830A54a393E02A2c8)"
-    ]
-  },
-  "ASIWrappedRegistrar": "0xc8280A388469E1f619cef154bDba6E67465f30d8"
+  "ASIWrappedRegistrar": "0xc8280A388469E1f619cef154bDba6E67465f30d8",
+  "safeBatches": [
+    {
+      "file": "deployments/safe-batch-01-card-art-and-wrapped-registrar.json",
+      "status": "executed 2026-11-28"
+    }
+  ]
 }
