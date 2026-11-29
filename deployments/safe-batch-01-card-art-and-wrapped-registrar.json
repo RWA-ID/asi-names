@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "chainId": "1",
+  "createdAt": 1795915188221,
+  "meta": {
+    "name": ".asi: card art + wrapped registrar",
+    "description": "NameWrapper.setController(ASIWrappedRegistrar 0xc828\u202630d8, true); NameWrapper.setMetadataService(ASIMetadataService 0x5591\u2026A2c8)",
+    "txBuilderVersion": "1.16.5",
+    "createdFromSafeAddress": "0x589198Af132Aa196866478677535EE2F343a945C",
+    "createdFromOwnerAddress": "",
+    "checksum": ""
+  },
+  "transactions": [
+    {
+      "to": "0xDbD333d657a56fA884Df3661B14460C8d9165b5E",
+      "value": "0",
+      "data": "0xe0dba60f000000000000000000000000c8280a388469e1f619cef154bdba6e67465f30d80000000000000000000000000000000000000000000000000000000000000001",
+      "contractMethod": null,
+      "contractInputsValues": null
+    },
+    {
+      "to": "0xDbD333d657a56fA884Df3661B14460C8d9165b5E",
+      "value": "0",
+      "data": "0x1534e1770000000000000000000000005591a2b89769aee3b2ba481830a54a393e02a2c8",
+      "contractMethod": null,
+      "contractInputsValues": null
+    }
+  ]
+}
