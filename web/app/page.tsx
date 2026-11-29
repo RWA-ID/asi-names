@@ -39,8 +39,6 @@ const FLOW = [
 
 const TOOLS = ["check_name", "prepare_registration", "prepare_register_complete", "prepare_renew", "prepare_set_records", "prepare_set_primary_name", "resolve", "reverse_lookup", "list_names", "send_transaction"];
 
-/** names.asi on the NameWrapper (ERC-1155), the collection that carries the card art. */
-const OPENSEA = "https://opensea.io/assets/ethereum/0xDbD333d657a56fA884Df3661B14460C8d9165b5E/47704708615091945006695055452358760700861137171520220857317110190184774850167";
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   { q: "Is .asi a real top-level domain?", a: <>No. .asi is a naming system on Ethereum, not a DNS domain run by ICANN. .asi names don&rsquo;t open in a normal browser unless a gateway or extension supports them, and ICANN has received applications for &ldquo;.asi&rdquo; in its 2026 new gTLD round. If a DNS .asi is ever delegated, it would be a separate system that this project does not control. See the <Link href="/disclaimer/" className="text-accent underline">disclaimer</Link>.</> },
@@ -248,7 +246,7 @@ export default function Home() {
               <p className="max-w-[540px] text-[19px] leading-[1.5] text-muted min-[720px]:text-[20px]">The card is generated onchain from the name itself: no server, no IPFS pin. Wrapped names show it on OpenSea and in wallets as an ERC-1155 token.</p>
               <div className="flex flex-wrap gap-[10px]">
                 <Link href="/register/" className="btn-accent flex h-[60px] w-[260px] justify-between px-[14px] py-3 text-[16px]"><span>Register a name</span><span className="self-end"><Arrow color="#04062e" /></span></Link>
-                <a href={OPENSEA} {...ext} className="btn-ghost flex h-[60px] items-center px-[22px] text-[16px]">View on OpenSea ↗</a>
+                <a href={SITE.opensea} {...ext} className="btn-ghost flex h-[60px] items-center px-[22px] text-[16px]">View on OpenSea ↗</a>
               </div>
             </div>
           </div>

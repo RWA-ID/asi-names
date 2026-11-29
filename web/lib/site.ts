@@ -9,6 +9,7 @@ export const SITE = {
   github: "https://github.com/RWA-ID/asi-names",
   sdkNpm: "https://www.npmjs.com/package/@asi-names/sdk",
   mcpNpm: "https://www.npmjs.com/package/@asi-names/mcp",
+  opensea: "https://opensea.io/collection/asinames",
   ipfsMirror: "names.asi",
   sunriseEnd: "2027-01-27",
 } as const;

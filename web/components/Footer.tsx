@@ -23,6 +23,7 @@ export function Footer() {
             <li><Link href="/names/" className="hover:text-accent">My names</Link></li>
             <li><Link href="/#pricing" className="hover:text-accent">Pricing</Link></li>
             <li><Link href="/#faq" className="hover:text-accent">FAQ</Link></li>
+            <li><a href={SITE.opensea} target="_blank" rel="noopener noreferrer" className="hover:text-accent">OpenSea collection</a></li>
           </ul>
         </div>
         <div>
