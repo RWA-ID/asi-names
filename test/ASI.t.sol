@@ -15,6 +15,10 @@ import {IContentHashResolver} from "../contracts/ens/resolvers/profiles/IContent
 import {ITextResolver} from "../contracts/ens/resolvers/profiles/ITextResolver.sol";
 import {DNSSEC} from "../contracts/ens/dnssec-oracle/DNSSEC.sol";
 import {NameCoder} from "../contracts/ens/utils/NameCoder.sol";
+import {ASIWrappedRegistrar} from "../contracts/asi/ASIWrappedRegistrar.sol";
+import {ASIMetadataService, INameWrapperNames} from "../contracts/asi/ASIMetadataService.sol";
+import {INameWrapper} from "../contracts/ens/wrapper/INameWrapper.sol";
+import {IMetadataService} from "../contracts/ens/wrapper/IMetadataService.sol";
 
 contract ASITest is Test, ASIDeploy {
     uint256 constant COIN_DEFAULT = 0x80000000;
@@ -33,6 +37,8 @@ contract ASITest is Test, ASIDeploy {
     MockDNSSEC dnssec;
     Deployment d;
     uint256 sunriseEnd;
+    ASIWrappedRegistrar wreg;
+    ASIMetadataService meta;
 
     function setUp() public {
         vm.warp(1_800_000_000);
@@ -74,6 +80,14 @@ contract ASITest is Test, ASIDeploy {
         });
         vm.startPrank(deployer, deployer);
         d = _deployASI(cfg);
+        vm.stopPrank();
+
+        // Post-deploy Safe actions on mainnet: card art + wrapped registrar as NameWrapper controller.
+        wreg = new ASIWrappedRegistrar(d.controller, INameWrapper(address(d.nameWrapper)), safe);
+        meta = new ASIMetadataService(INameWrapperNames(address(d.nameWrapper)));
+        vm.startPrank(safe);
+        d.nameWrapper.setController(address(wreg), true);
+        d.nameWrapper.setMetadataService(IMetadataService(address(meta)));
         vm.stopPrank();
 
         vm.deal(alice, 100 ether);
@@ -510,5 +524,135 @@ contract ASITest is Test, ASIDeploy {
         vm.warp(sunriseEnd + 90 days + 1);
         feed.set(int256(ETH_USD));
         assertTrue(d.controller.available("acme"));
+    }
+
+    // ------------------------------------------------------------ wrapped registrar
+
+    function _wargs(string memory label, address owner) internal view returns (ASIWrappedRegistrar.RegisterArgs memory a) {
+        a = ASIWrappedRegistrar.RegisterArgs({
+            label: label,
+            wrappedOwner: owner,
+            duration: 365 days,
+            userSecret: keccak256(abi.encode("s", label)),
+            resolver: address(d.publicResolver),
+            data: _defaultAddrData(label, owner),
+            ownerControlledFuses: 0,
+            referrer: bytes32(0)
+        });
+    }
+
+    function _wregisterETH(string memory label, address owner) internal {
+        ASIWrappedRegistrar.RegisterArgs memory a = _wargs(label, owner);
+        vm.startPrank(owner);
+        d.controller.commit(wreg.makeCommitment(a));
+        vm.warp(block.timestamp + 61);
+        feed.set(int256(ETH_USD));
+        IPriceOracle.Price memory p = d.controller.rentPrice(label, 365 days);
+        wreg.register{value: p.base + p.premium + 1 ether}(a);
+        vm.stopPrank();
+    }
+
+    function test_wrappedRegister_ownsWrappedToken_andHasArt() public {
+        uint256 before = alice.balance;
+        _wregisterETH("x402xyz", alice);
+        uint256 id = uint256(_node("x402xyz"));
+        assertEq(d.nameWrapper.ownerOf(id), alice);
+        assertEq(d.base.ownerOf(uint256(keccak256("x402xyz"))), address(d.nameWrapper));
+        assertEq(d.registry.owner(_node("x402xyz")), address(d.nameWrapper));
+        assertEq(before - alice.balance, d.controller.rentPrice("x402xyz", 365 days).base); // excess refunded
+        // records written at registration resolve on every EVM chain
+        (bytes memory res,) = d.universalResolver.resolve(
+            NameCoder.encode("x402xyz.asi"), abi.encodeCall(IAddressResolver.addr, (_node("x402xyz"), COIN_BASE))
+        );
+        assertEq(abi.decode(res, (bytes)), abi.encodePacked(alice));
+        // card art comes from the onchain metadata service
+        assertEq(d.nameWrapper.names(_node("x402xyz")), bytes("\x07x402xyz\x03asi\x00"));
+        string memory u = d.nameWrapper.uri(id);
+        assertEq(keccak256(bytes(u)), keccak256(bytes(meta.uri(id))));
+        assertEq(vm.parseJsonString(meta.json("x402xyz.asi"), ".name"), "x402xyz.asi");
+        // the owner can manage records directly
+        vm.prank(alice);
+        d.publicResolver.setText(_node("x402xyz"), "url", "https://example.com");
+        assertEq(d.publicResolver.text(_node("x402xyz"), "url"), "https://example.com");
+    }
+
+    function test_wrappedRegister_cannotBeRedirectedByFrontrunner() public {
+        ASIWrappedRegistrar.RegisterArgs memory a = _wargs("prize", alice);
+        vm.prank(alice);
+        d.controller.commit(wreg.makeCommitment(a));
+        vm.warp(block.timestamp + 61);
+        feed.set(int256(ETH_USD));
+        // bob copies alice's pending args but swaps the owner
+        a.wrappedOwner = bob;
+        vm.deal(bob, 1 ether);
+        vm.prank(bob);
+        vm.expectRevert(); // CommitmentNotFound: secret is bound to the wrapped owner
+        wreg.register{value: 1 ether}(a);
+    }
+
+    function test_wrappedRegisterWithUSDC() public {
+        ASIWrappedRegistrar.RegisterArgs memory a = _wargs("agent", alice);
+        vm.startPrank(alice);
+        d.controller.commit(wreg.makeCommitment(a));
+        vm.warp(block.timestamp + 61);
+        feed.set(int256(ETH_USD));
+        usdc.approve(address(wreg), 3e6);
+        wreg.registerWithToken(a, address(usdc));
+        vm.stopPrank();
+        assertEq(d.nameWrapper.ownerOf(uint256(_node("agent"))), alice);
+        assertEq(usdc.balanceOf(address(d.controller)), 3e6);
+        assertEq(usdc.balanceOf(address(wreg)), 0);
+    }
+
+    function test_wrappedRenewKeepsWrapperInSync() public {
+        _wregisterETH("abcd", alice);
+        uint256 id = uint256(_node("abcd"));
+        uint256 lh = uint256(keccak256("abcd"));
+        vm.deal(bob, 1 ether);
+        vm.prank(bob); // anyone can renew
+        wreg.renew{value: 1 ether}("abcd", 365 days);
+        (, , uint64 wexp) = d.nameWrapper.getData(id);
+        assertEq(wexp, d.base.nameExpires(lh) + 90 days);
+        assertGt(address(wreg).balance, 0);
+        wreg.withdraw();
+        assertEq(address(wreg).balance, 0);
+        assertGt(safe.balance, 0);
+    }
+
+    function test_directControllerRenewDesyncs_andSyncRepairs() public {
+        _wregisterETH("abcd", alice);
+        uint256 id = uint256(_node("abcd"));
+        uint256 lh = uint256(keccak256("abcd"));
+        (, , uint64 oldWexp) = d.nameWrapper.getData(id);
+        // renew on the controller only: registrar extends, wrapper does not
+        vm.deal(bob, 1 ether);
+        vm.prank(bob);
+        d.controller.renew{value: 1 ether}("abcd", 365 days, bytes32(0));
+        (, , uint64 wexp) = d.nameWrapper.getData(id);
+        assertEq(wexp, oldWexp);
+        // past the old wrapper expiry the owner looks gone in the wrapper...
+        vm.warp(oldWexp + 1);
+        assertEq(d.nameWrapper.ownerOf(id), address(0));
+        // ...until anyone calls the free sync
+        wreg.sync("abcd");
+        assertEq(d.nameWrapper.ownerOf(id), alice);
+        (, , wexp) = d.nameWrapper.getData(id);
+        assertEq(wexp, d.base.nameExpires(lh) + 90 days);
+    }
+
+    function test_wrappedRenewWithToken() public {
+        _wregisterETH("abcd", alice);
+        vm.startPrank(alice);
+        usdt.approve(address(wreg), 3e6);
+        wreg.renewWithToken("abcd", 365 days, address(usdt));
+        vm.stopPrank();
+        assertEq(usdt.balanceOf(address(wreg)), 3e6);
+        wreg.withdrawToken(usdt);
+        assertEq(usdt.balanceOf(safe), 3e6);
+    }
+
+    function test_wrappedRegistrarNeedsNoOtherRoles() public view {
+        assertFalse(d.base.controllers(address(wreg)));
+        assertEq(wreg.owner(), safe);
     }
 }
