@@ -1,5 +1,7 @@
 # .asi names
 
+Site: https://asinames.xyz · MCP: https://mcp.asinames.xyz/mcp · npm: `@asi-names/sdk`, `@asi-names/mcp` · Contact & security reports: contact@asinames.xyz
+
 A `.asi` naming system on Ethereum mainnet, forked from ENS v1 (`ensdomains/ens-contracts` v1.7.0, MIT).
 Everything resolves onchain, with no gateway and no CCIP. A name resolves on every EVM chain through
 ENSIP-11/19 address records, read from one mainnet UniversalResolver.

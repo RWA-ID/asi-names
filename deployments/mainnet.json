@@ -36,14 +36,20 @@
     },
     {
       "file": "deployments/safe-batch-02-reserve-infra-labels.json",
-      "status": "pending signature",
+      "status": "executed 2026-11-28 (verified: 27 names owned by the Safe)",
       "what": "reserve+assign 27 labels (names, asinames, asidomains + TLD/infra look-alikes) to the Safe until 2028-01-27; fork-simulated OK 5.19M gas"
     }
   ],
   "mcp": {
     "url": "https://mcp.asinames.xyz/mcp",
     "workersDev": "https://asi-mcp.dmpay.workers.dev/mcp",
-    "npm": "@asi-names/mcp@0.1.0"
+    "npm": "@asi-names/mcp@0.1.0",
+    "rpc": "Alchemy (Worker secret RPC_URL)"
   },
-  "sdk": "@asi-names/sdk@0.1.1"
+  "sdk": "@asi-names/sdk@0.1.1",
+  "domains": {
+    "canonical": "asinames.xyz",
+    "redirect": "asidomains.xyz + www -> asinames.xyz (301, Worker asidomains-redirect)",
+    "email": "contact@asinames.xyz (Cloudflare Email Routing)"
+  }
 }

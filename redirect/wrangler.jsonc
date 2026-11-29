@@ -1,0 +1,10 @@
+{
+  "name": "asidomains-redirect",
+  "main": "worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "asidomains.xyz", "custom_domain": true },
+    { "pattern": "www.asidomains.xyz", "custom_domain": true }
+  ]
+}
