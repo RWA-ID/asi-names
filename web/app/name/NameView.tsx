@@ -2,17 +2,18 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { useAccount } from "wagmi";
+import { useWallet } from "@/lib/wallet";
 import { useAppKit } from "@reown/appkit/react";
 import { getAddress, isAddress, type Address } from "viem";
 import { namehash, type PaymentToken, type Records } from "@asi-names/sdk";
-import { asi, C, fmtDate, prepareWrap, resolverStep, shortAddr } from "@/lib/asi";
+import { asi, C, prepareWrap, resolverStep, shortAddr } from "@/lib/asi";
 import { useSteps } from "@/lib/tx";
 import { Steps } from "@/components/Steps";
 import { NameCard } from "@/components/NameCard";
 import { normalizeAsiName } from "@asi-names/sdk";
+import { Arrow, Chevron, Chip, CtaButton, Seg, fmtLong } from "@/components/Polish";
 
-const CHAINS: [number, string][] = [[1, "Ethereum"], [8453, "Base"], [42161, "Arbitrum"], [10, "Optimism"], [137, "Polygon"], [56, "BNB Chain"]];
+const CHAINS: [number, string, string][] = [[1, "Ethereum", "/chains/ethereum.png"], [8453, "Base", "/chains/base.webp"], [42161, "Arbitrum", "/chains/arbitrum.webp"], [10, "Optimism", "/chains/optimism.webp"], [137, "Polygon", "/chains/polygon.webp"], [4663, "Robinhood Chain", "/chains/robinhood.webp"]];
 const TEXTS: [string, string][] = [["description", "Description"], ["url", "Website"], ["avatar", "Avatar"], ["com.twitter", "X / Twitter"], ["com.github", "GitHub"], ["email", "Email"]];
 
 type Info = {
@@ -26,11 +27,13 @@ export function NameView() {
   let name: string | null = null, err: string | null = null;
   try { name = raw ? normalizeAsiName(raw) : null; } catch (e) { err = (e as Error).message; }
 
-  const { address, status: conn } = useAccount();
+  const { address, connected } = useWallet();
   const { open } = useAppKit();
   const [info, setInfo] = useState<Info | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [tab, setTab] = useState<"records" | "renew" | null>(null);
+  const [primary, setPrimary] = useState<string | null>(null);
+  const [renewPrice, setRenewPrice] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const { run, steps, busy, reset } = useSteps();
 
@@ -52,101 +55,155 @@ export function NameView() {
     } catch (e) { setLoadErr((e as Error).message.split("\n")[0]!); }
   }, [name]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    setPrimary(null);
+    if (!address) return;
+    let live = true;
+    asi.getName(address).then((n) => { if (live) setPrimary(n); }).catch(() => {});
+    return () => { live = false; };
+  }, [address, msg]);
+  useEffect(() => {
+    if (!name) return;
+    asi.getPrice(name, { token: "USDC" }).then((p) => setRenewPrice(`$${(Number(p.base) / 1e6).toFixed(2)}`)).catch(() => {});
+  }, [name]);
 
   if (err) return <div className="glass p-6 text-[#ffd0c8]">{err}</div>;
   if (!name) return <div className="glass p-6">No name given. <Link href="/register/" className="text-accent underline">Search for one</Link>.</div>;
 
   const mine = !!(info?.owner && address && getAddress(info.owner) === getAddress(address));
   const tokenId = BigInt(namehash(name)).toString();
+  const tokenHex = `0x${BigInt(namehash(name)).toString(16)}`;
+  const isPrimary = !!primary && primary === name;
+  const dot = name.lastIndexOf(".asi");
+  const sld = name.split(".").length === 2;
 
   const doRun = async (build: () => Promise<Parameters<typeof run>[0]>, done: string) => {
     setMsg(null); reset();
     try { if (await run(await build())) { setMsg(done); await load(); } } catch (e) { setMsg((e as Error).message.split("\n")[0]!); }
   };
+  const makePrimary = () => doRun(async () => {
+    const txs = [];
+    const fwd = await asi.getAddress(name);
+    if (!fwd || getAddress(fwd) !== getAddress(address!)) {
+      const rs = await resolverStep(name, info!.wrapped); if (rs) txs.push(rs);
+      txs.push(asi.prepareSetRecords(name, { address: address! }));
+    }
+    txs.push(asi.prepareSetPrimaryName(name));
+    return txs;
+  }, `${name} is now your primary name on every EVM chain.`);
+
+  const ACTIONS: { key: "renew" | "records" | "primary"; t: string; d: string; ownerOnly: boolean }[] = [
+    { key: "renew", t: "Renew", d: renewPrice ? `${renewPrice}/yr · ETH, USDC, USDT` : "ETH, USDC, USDT", ownerOnly: false },
+    { key: "records", t: "Edit records", d: "Addresses, texts, IPFS site", ownerOnly: true },
+    { key: "primary", t: "Primary name", d: isPrimary ? "Set on every EVM chain" : "Show this name instead of 0x…", ownerOnly: true },
+  ];
+  const act = (k: "renew" | "records" | "primary") => {
+    if (!connected) return open();
+    if (k === "primary") { if (!isPrimary) makePrimary(); return; }
+    setTab(tab === k ? null : k);
+  };
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[360px_1fr]">
-      <aside className="space-y-4">
-        <NameCard name={name} className="w-full" />
+    <div className="grid grid-cols-1 gap-12 min-[1100px]:grid-cols-[400px_minmax(0,1fr)]">
+      <aside className="order-2 flex flex-col gap-3 min-[1100px]:order-1">
+        <NameCard name={name} className="w-full max-w-[400px] shadow-[0_40px_100px_rgba(0,0,0,.5)]" />
         {info?.wrapped && (
-          <a className="btn-ghost block px-4 py-3 text-center text-[15px]" target="_blank" rel="noopener noreferrer" href={`https://opensea.io/assets/ethereum/${C.nameWrapper}/${tokenId}`}>View on OpenSea ↗</a>
+          <a className="btn-ghost flex h-[60px] max-w-[400px] items-center justify-between px-4 text-[16px]" target="_blank" rel="noopener noreferrer" href={`https://opensea.io/assets/ethereum/${C.nameWrapper}/${tokenId}`}>View on OpenSea<Arrow /></a>
         )}
-        {info && !info.wrapped && info.owner && !info.reserved && name.split(".").length === 2 && (
-          <div className="glass p-4 text-[14px] leading-relaxed text-muted">
+        {info && !info.wrapped && info.owner && !info.reserved && sld && (
+          <div className="glass max-w-[400px] p-5 text-[15px] leading-relaxed text-muted">
             This name is <b className="text-white">unwrapped</b>, so wallets and OpenSea can&rsquo;t show its card.
-            {mine ? <button disabled={busy} onClick={() => doRun(() => prepareWrap(name!, address!), `${name} is wrapped. Its card now shows on OpenSea.`)} className="btn-accent mt-3 block w-full px-4 py-3 text-[15px] disabled:opacity-50">Wrap to show your card</button>
+            {mine ? <CtaButton className="mt-4 !w-full" onClick={() => doRun(() => prepareWrap(name, address!), `${name} is wrapped. Its card now shows on OpenSea.`)} disabled={busy}>Wrap to show your card</CtaButton>
               : <span> Its owner can wrap it here.</span>}
           </div>
         )}
+        <div className="mono max-w-[400px] break-all text-[12px] leading-[1.6] text-faint">
+          Token ID {shortAddr(tokenHex)} · {info?.wrapped === false ? `BaseRegistrar ${shortAddr(C.baseRegistrar)}` : `NameWrapper ${shortAddr(C.nameWrapper)}`}
+          {info?.owner && <><br />Owner <a className="hover:text-white" href={`https://etherscan.io/address/${info.owner}`} target="_blank" rel="noopener noreferrer">{info.owner}</a></>}
+        </div>
       </aside>
 
-      <div className="space-y-6">
-        <div>
-          <h1 className="break-all text-[clamp(40px,6vw,72px)] font-normal leading-[1] tracking-[-0.045em]">{name}</h1>
-          {!info && !loadErr && <div className="mono mt-3 text-faint">Reading Ethereum…</div>}
-          {loadErr && <div className="mt-3 text-[#ffd0c8]">Couldn&rsquo;t reach Ethereum: {loadErr} <button onClick={load} className="text-accent underline">Retry</button></div>}
+      <div className="order-1 flex min-w-0 flex-col gap-5 min-[1100px]:order-2">
+        <div className="flex flex-col gap-[22px] pb-2">
+          <h1 className="m-0 break-all text-[clamp(52px,8.3vw,120px)] font-normal leading-[0.9] tracking-[-0.05em]">
+            {dot > 0 ? <>{name.slice(0, dot)}<span className="text-accent">.asi</span></> : name}
+          </h1>
+          {!info && !loadErr && <div className="mono text-faint">Reading Ethereum…</div>}
+          {loadErr && <div className="text-[#ffd0c8]">Couldn&rsquo;t reach Ethereum: {loadErr} <button onClick={load} className="text-accent underline">Retry</button></div>}
+          {info?.owner && !info.reserved && (
+            <div className="flex flex-wrap gap-2">
+              {isPrimary && <Chip variant="primary">PRIMARY NAME</Chip>}
+              <Chip>{info.wrapped ? "WRAPPED · ERC-1155" : "UNWRAPPED · ERC-721"}</Chip>
+              <Chip variant={info.expires && info.expires < Date.now() / 1000 + 30 * 86400 ? "warn" : "muted"}>{info.expires ? `EXPIRES ${fmtLong(info.expires)}` : "EXPIRY SET BY PARENT"}</Chip>
+              {mine && <Chip variant="ok">YOU OWN THIS</Chip>}
+            </div>
+          )}
         </div>
 
         {info && !info.owner && (
-          <div className="glass p-6">Not registered. <Link className="text-accent underline" href={`/register/?name=${encodeURIComponent(name.split(".")[0]!)}`}>Register {name} →</Link></div>
+          <div className="glass flex flex-col gap-5 p-6 min-[720px]:flex-row min-[720px]:items-center min-[720px]:justify-between min-[720px]:p-[30px]">
+            <span className="text-[22px]">Not registered yet.</span>
+            <CtaButton href={`/register/?name=${encodeURIComponent(name.split(".")[0]!)}`}>Register {name}</CtaButton>
+          </div>
         )}
         {info?.reserved && (
-          <div className="glass p-6 leading-relaxed text-muted">Reserved for its trademark holder during the sunrise. The holder of the matching DNSSEC-signed domain can claim it with a DNSSEC proof; anyone else: write to <a className="text-accent underline" href="mailto:contact@asinames.xyz">contact@asinames.xyz</a>.</div>
+          <div className="glass p-6 text-[17px] leading-relaxed text-muted min-[720px]:p-[30px]">Reserved for its trademark holder during the sunrise. The holder of the matching DNSSEC-signed domain can claim it with a DNSSEC proof; anyone else: write to <a className="text-accent underline" href="mailto:contact@asinames.xyz">contact@asinames.xyz</a>.</div>
         )}
 
         {info?.owner && !info.reserved && (
           <>
-            <dl className="glass grid gap-x-8 gap-y-4 p-6 sm:grid-cols-2">
-              <div><dt className="mono text-[12px] tracking-[.06em] text-faint">OWNER</dt><dd className="mono mt-1 break-all text-[14px]">{info.owner}{mine && <span className="ml-2 text-accent">(you)</span>}</dd></div>
-              <div><dt className="mono text-[12px] tracking-[.06em] text-faint">EXPIRES</dt><dd className="mt-1">{info.expires ? fmtDate(info.expires) : "managed by parent"}</dd></div>
-              <div><dt className="mono text-[12px] tracking-[.06em] text-faint">TOKEN</dt><dd className="mt-1">{info.wrapped ? "Wrapped (ERC-1155)" : "Unwrapped (ERC-721)"}</dd></div>
-              <div><dt className="mono text-[12px] tracking-[.06em] text-faint">WEBSITE</dt><dd className="mono mt-1 break-all text-[14px]">{info.site ?? "—"}</dd></div>
-            </dl>
-
-            <div className="glass p-6">
-              <div className="mono mb-3 text-[12px] tracking-[.06em] text-faint">ADDRESSES</div>
-              <ul className="divide-y divide-white/10">{CHAINS.map(([id, label]) => (
-                <li key={id} className="flex flex-wrap justify-between gap-2 py-2"><span>{label}</span><span className="mono break-all text-[14px] text-muted">{info.addrs[id] ?? "—"}</span></li>))}
-              </ul>
-              <p className="mono mt-3 text-[12px] text-faint">Every other EVM chain uses the same default address.</p>
+            <div className="grid grid-cols-1 gap-[10px] min-[720px]:grid-cols-3">
+              {ACTIONS.map((a) => {
+                const locked = a.ownerOnly && connected && !mine;
+                const on = (a.key === "primary" && isPrimary) || tab === a.key;
+                return (
+                  <button key={a.key} type="button" disabled={locked || busy} onClick={() => act(a.key)} aria-pressed={on}
+                    className={`glass group flex h-[132px] flex-col justify-between p-[22px] text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? "outline outline-1 outline-[rgba(255,106,61,.5)]" : "hover:bg-[rgba(50,62,170,.5)]"}`}>
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="text-[22px]">{a.t}</span>
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] ${on ? "bg-accent" : "bg-white/8"}`}>
+                        {a.key === "primary" && isPrimary ? <svg width="12" height="9" viewBox="0 0 12 9" aria-hidden><path d="M1 4.5l3.5 3.5L11 1" stroke="#04062e" strokeWidth="1.6" fill="none" /></svg>
+                          : tab === a.key ? <Chevron up color="#04062e" /> : <Arrow />}
+                      </span>
+                    </span>
+                    <span className="mono text-[12px] text-faint">{locked ? "Owner only" : !connected ? "Connect a wallet" : a.d}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="glass p-6">
-              <div className="mono mb-3 text-[12px] tracking-[.06em] text-faint">RECORDS · written by the owner</div>
-              <ul className="divide-y divide-white/10">{TEXTS.map(([k, label]) => (
-                <li key={k} className="flex flex-wrap justify-between gap-2 py-2"><span>{label}</span><span className="break-all text-[15px] text-muted">{info.texts[k] ?? "—"}</span></li>))}
-              </ul>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              {conn !== "connected" ? <button onClick={() => open()} className="btn-accent px-5 py-3">{conn === "reconnecting" || conn === "connecting" ? "Reconnecting your wallet…" : "Connect wallet to manage"}</button> : (
-                <>
-                  <button onClick={() => setTab(tab === "renew" ? null : "renew")} className="btn-ghost px-5 py-3">Renew</button>
-                  {mine && <button onClick={() => setTab(tab === "records" ? null : "records")} className="btn-ghost px-5 py-3">Edit records</button>}
-                  {mine && <button disabled={busy} onClick={() => doRun(async () => {
-                    const txs = [];
-                    const fwd = await asi.getAddress(name);
-                    if (!fwd || getAddress(fwd) !== getAddress(address!)) {
-                      const rs = await resolverStep(name, info.wrapped); if (rs) txs.push(rs);
-                      txs.push(asi.prepareSetRecords(name, { address: address! }));
-                    }
-                    txs.push(asi.prepareSetPrimaryName(name));
-                    return txs;
-                  }, `${name} is now your primary name on every EVM chain.`)} className="btn-ghost px-5 py-3 disabled:opacity-50">Make primary name</button>}
-                </>
-              )}
-            </div>
-
-            {tab === "renew" && <RenewForm name={name} payer={address!} busy={busy} onSubmit={(years, token) => doRun(() => asi.prepareRenew({ name, years, token, payer: address! }), `${name} renewed.`)} />}
+            {tab === "renew" && connected && <RenewForm name={name} payer={address!} busy={busy} onSubmit={(years, token) => doRun(() => asi.prepareRenew({ name, years, token, payer: address! }), `${name} renewed.`)} />}
             {tab === "records" && mine && <RecordsForm info={info} busy={busy} onSubmit={(r) => doRun(async () => {
               const rs = await resolverStep(name, info.wrapped);
               return [...(rs ? [rs] : []), asi.prepareSetRecords(name, r)];
             }, "Records updated.")} />}
+            <Steps steps={steps} />
+            {msg && <div className="glass p-4">{msg}</div>}
+
+            <div className="grid grid-cols-1 gap-[10px] min-[1100px]:grid-cols-2">
+              <div className="glass p-6">
+                <div className="mb-2 flex justify-between gap-3"><span className="mono text-[12px] tracking-[.06em] text-faint">ADDRESSES</span><span className="mono text-[12px] text-faint">resolves everywhere</span></div>
+                <ul>{CHAINS.map(([id, label, logo]) => (
+                  <li key={id} className="flex items-center justify-between gap-3 border-b border-white/8 py-3">
+                    <span className="flex items-center gap-[10px] text-[16px]"><img src={logo} alt="" className={`h-[22px] w-[22px] rounded-full bg-white ${id === 1 ? "object-contain p-[3px]" : "object-cover"}`} />{label}</span>
+                    <span className="mono text-[13px] text-muted" title={info.addrs[id] ?? undefined}>{info.addrs[id] ? shortAddr(info.addrs[id]) : "—"}</span>
+                  </li>))}
+                </ul>
+                <p className="mono pt-3 text-[12px] text-faint">Every other EVM chain uses the same default address.</p>
+              </div>
+              <div className="glass p-6">
+                <div className="mb-2 flex justify-between gap-3"><span className="mono text-[12px] tracking-[.06em] text-faint">RECORDS</span><span className="mono text-[12px] text-faint">written by the owner</span></div>
+                <ul>{TEXTS.map(([k, label]) => (
+                  <li key={k} className="flex items-center justify-between gap-3 border-b border-white/8 py-3">
+                    <span className="shrink-0 text-[16px]">{label}</span>
+                    <span className="min-w-0 truncate text-right text-[15px] text-muted" title={info.texts[k] ?? undefined}>{info.texts[k] ?? "—"}</span>
+                  </li>))}
+                </ul>
+                <p className="mono truncate pt-3 text-[12px] text-faint" title={info.site ?? undefined}>IPFS site · {info.site ?? "none"}</p>
+              </div>
+            </div>
           </>
         )}
-
-        <Steps steps={steps} />
-        {msg && <div className="glass p-4">{msg}</div>}
       </div>
     </div>
   );
@@ -161,12 +218,17 @@ function RenewForm({ name, busy, onSubmit }: { name: string; payer: Address; bus
       .then((p) => setPrice(pay === "ETH" ? `${(Number(p.base) / 1e18).toFixed(5)} ETH` : `${(Number(p.base) / 1e6).toFixed(2)} ${pay}`)).catch(() => setPrice("—"));
   }, [name, years, pay]);
   return (
-    <div className="glass flex flex-wrap items-end gap-4 p-6">
-      <label><span className="mono block text-[12px] text-faint">YEARS</span>
-        <select value={years} onChange={(e) => setYears(Number(e.target.value))} className="field mt-1 px-3 py-2">{[1, 2, 3, 5].map((y) => <option key={y} value={y} className="bg-navy-800">{y}</option>)}</select></label>
-      <div className="flex gap-2">{(["ETH", "USDC", "USDT"] as const).map((p) => <button key={p} onClick={() => setPay(p)} className={`rounded-[6px] border px-3 py-2 ${pay === p ? "border-accent bg-accent/15" : "border-white/20"}`}>{p}</button>)}</div>
-      <div className="text-[20px]">{price}</div>
-      <button disabled={busy} onClick={() => onSubmit(years, pay === "ETH" ? undefined : pay)} className="btn-accent px-5 py-3 disabled:opacity-50">Renew</button>
+    <div className="glass flex flex-col gap-6 p-6 min-[720px]:p-[30px]">
+      <div className="grid gap-6 min-[720px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-[10px]"><span className="mono text-[12px] tracking-[.06em] text-faint">YEARS</span>
+          <div className="grid grid-cols-4 gap-[6px]">{[1, 2, 3, 5].map((y) => <Seg key={y} active={years === y} onClick={() => setYears(y)}>{y}</Seg>)}</div></div>
+        <div className="flex flex-col gap-[10px]"><span className="mono text-[12px] tracking-[.06em] text-faint">PAY WITH</span>
+          <div className="grid grid-cols-3 gap-[6px]">{(["ETH", "USDC", "USDT"] as const).map((p) => <Seg key={p} active={pay === p} onClick={() => setPay(p)}>{p}</Seg>)}</div></div>
+      </div>
+      <div className="flex flex-col gap-5 border-t border-white/10 pt-5 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between">
+        <div className="flex flex-col gap-[6px]"><span className="mono text-[12px] tracking-[.06em] text-faint">TOTAL</span><span className="text-[40px] leading-none tracking-[-0.04em]">{price}</span><span className="mono text-[12px] text-faint">+ gas</span></div>
+        <CtaButton disabled={busy} onClick={() => onSubmit(years, pay === "ETH" ? undefined : pay)}>Renew {years} year{years > 1 ? "s" : ""}</CtaButton>
+      </div>
     </div>
   );
 }
@@ -191,7 +253,7 @@ function RecordsForm({ info, busy, onSubmit }: { info: Info; busy: boolean; onSu
     onSubmit(r);
   };
   return (
-    <div className="glass space-y-4 p-6">
+    <div className="glass space-y-4 p-6 min-[720px]:p-[30px]">
       <label className="block"><span className="text-[14px] text-muted">Address on every EVM chain</span>
         <input value={all} onChange={(e) => setAll(e.target.value)} className="field mono mt-1 w-full px-3 py-2 text-[14px]" placeholder="0x…" /></label>
       <details><summary className="mono cursor-pointer text-[12px] text-faint">PER-CHAIN OVERRIDES</summary>
@@ -206,7 +268,7 @@ function RecordsForm({ info, busy, onSubmit }: { info: Info; busy: boolean; onSu
       <label className="block"><span className="text-[13px] text-muted">IPFS website (ipfs://…)</span>
         <input value={site} onChange={(e) => setSite(e.target.value)} className="field mono mt-1 w-full px-3 py-2 text-[14px]" /></label>
       {err && <div className="text-[#ff9a8a]">{err}</div>}
-      <button disabled={busy} onClick={submit} className="btn-accent px-5 py-3 disabled:opacity-50">Save records</button>
+      <CtaButton disabled={busy} onClick={submit}>Save records</CtaButton>
     </div>
   );
 }

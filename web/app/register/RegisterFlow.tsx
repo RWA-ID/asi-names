@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAccount } from "wagmi";
+import { useWallet } from "@/lib/wallet";
 import { useAppKit } from "@reown/appkit/react";
 import { formatEther, getAddress, isAddress, parseAbi, type Address, type Hex } from "viem";
 import { ASI_TOKENS, labelLength, type PaymentToken, type Records } from "@asi-names/sdk";
@@ -11,6 +11,7 @@ import { useSteps } from "@/lib/tx";
 import { Steps } from "@/components/Steps";
 import { NameCard } from "@/components/NameCard";
 import { useNameStatus } from "@/components/SearchPanel";
+import { CalloutNode, Chevron, CtaButton, Kicker, NeonTrails, Seg, StatusDot, TRAIL } from "@/components/Polish";
 
 type Pay = "ETH" | PaymentToken;
 type Pending = { secret: Hex; years: number; pay: Pay; owner: Address; records: Records; committedAt?: number };
@@ -26,7 +27,7 @@ export function RegisterFlow() {
   const parsed = useMemo(() => parseInput(input), [input]);
   const name = "error" in parsed ? null : parsed.name;
   const status = useNameStatus(input);
-  const { address, status: conn } = useAccount();
+  const { address, connected, reconnecting } = useWallet();
   const { open } = useAppKit();
 
   const [years, setYears] = useState(1);
@@ -36,7 +37,8 @@ export function RegisterFlow() {
   const [desc, setDesc] = useState("");
   const [url, setUrl] = useState("");
   const [site, setSite] = useState("");
-  const [price, setPrice] = useState<{ total: bigint; label: string } | null>(null);
+  const [price, setPrice] = useState<{ total: bigint; label: string; usd: number } | null>(null);
+  const [recordsOpen, setRecordsOpen] = useState(false);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<"form" | "waiting" | "ready" | "done">("form");
@@ -52,10 +54,14 @@ export function RegisterFlow() {
     let live = true;
     (async () => {
       try {
-        const [av, p] = await Promise.all([asi.isAvailable(name), asi.getPrice(name, { years, token: pay === "ETH" ? undefined : pay })]);
+        const [av, p, u] = await Promise.all([
+          asi.isAvailable(name),
+          asi.getPrice(name, { years, token: pay === "ETH" ? undefined : pay }),
+          asi.getPrice(name, { years, token: "USDC" }),
+        ]);
         if (!live) return;
         setAvailable(av);
-        setPrice({ total: p.total, label: pay === "ETH" ? `${Number(formatEther(p.total)).toFixed(5)} ETH` : `${(Number(p.total) / 1e6).toFixed(2)} ${pay}` });
+        setPrice({ total: p.total, usd: Number(u.total) / 1e6, label: pay === "ETH" ? `${Number(formatEther(p.total)).toFixed(5)} ETH` : `${(Number(p.total) / 1e6).toFixed(2)} ${pay}` });
       } catch { if (live) setPrice(null); }
     })();
     return () => { live = false; };
@@ -141,85 +147,141 @@ export function RegisterFlow() {
   }, [name, address, pending, run, reset]);
 
   const label = name?.split(".")[0] ?? "";
-  const connected = conn === "connected" && address;
+  const pct = phase === "form" ? 0 : phase === "waiting" ? Math.min(50, ((62 - left) / 62) * 50) : phase === "ready" ? 50 : 100;
+  const stepOn = [true, phase !== "form", phase === "done"];
+  const usdLine = price ? `$${price.usd.toFixed(2)} · ${years} year${years > 1 ? "s" : ""} + gas · ${labelLength(label) >= 4 ? "standard" : `${labelLength(label)}-character premium`} name` : "+ gas";
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
-      <div className="space-y-6">
-        <div className="field flex items-center gap-2 p-[6px]">
-          <input value={input} onChange={(e) => { setInput(e.target.value); setPhase("form"); setPending(null); }} placeholder="yourname" aria-label="Name"
-            autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={phase !== "form"}
-            className="min-w-0 flex-1 bg-transparent px-3 text-[22px] outline-none placeholder:text-white/45" />
-          <span className="pr-3 text-[22px] text-accent">.asi</span>
-        </div>
-        <div className="mono text-[14px] text-muted" aria-live="polite">{status.text}</div>
+    <div className="relative">
+      <NeonTrails viewBox="0 0 1440 300" className="-left-7 bottom-[-170px] h-[300px] w-[calc(100%+56px)]" paths={[
+        { d: "M-20 260 C400 260 700 140 1000 140 S1300 180 1460 160", color: TRAIL.orange, width: 2, glow: 8 },
+        { d: "M-20 280 C420 280 720 160 1020 160 S1320 200 1460 180", color: TRAIL.blue, width: 2, glow: 6 },
+      ]} />
+      <div className="relative grid grid-cols-1 gap-12 min-[1100px]:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-7">
+          <Kicker>REGISTER</Kicker>
+          <h1 className="m-0 text-[clamp(52px,7.2vw,104px)] font-normal leading-[0.94] tracking-[-0.05em]">Claim <span className="text-accent">your name.</span></h1>
 
-        {name && available === false && phase === "form" && (
-          <div className="glass p-5">This name isn&rsquo;t available. <Link className="text-accent underline" href={`/name/?n=${encodeURIComponent(name)}`}>See who holds it</Link>.</div>
-        )}
+          <div className="field flex h-[64px] items-center gap-2 p-2 min-[720px]:h-[76px]">
+            <input value={input} onChange={(e) => { setInput(e.target.value); setPhase("form"); setPending(null); }} placeholder="yourname" aria-label="Name"
+              autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={phase !== "form"}
+              className="min-w-0 flex-1 bg-transparent px-[14px] text-[24px] tracking-[-0.02em] outline-none placeholder:text-white/45 min-[720px]:text-[30px]" />
+            <span className="pr-[14px] text-[24px] text-accent min-[720px]:text-[30px]">.asi</span>
+          </div>
+          <div className="mono -mt-3 flex items-center gap-[10px] text-[14px] text-muted" aria-live="polite"><StatusDot tone={status.tone} />{status.text}</div>
 
-        {name && (available || phase !== "form") && (
-          <div className="glass space-y-6 p-6 md:p-8">
-            {phase === "form" && (
-              <>
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <label className="block"><span className="mono text-[12px] tracking-[.06em] text-faint">YEARS</span>
-                    <select value={years} onChange={(e) => setYears(Number(e.target.value))} className="field mt-2 w-full px-3 py-3 text-[17px]">
-                      {[1, 2, 3, 5, 10].map((y) => <option key={y} value={y} className="bg-navy-800">{y} year{y > 1 ? "s" : ""}</option>)}
-                    </select></label>
-                  <div><span className="mono text-[12px] tracking-[.06em] text-faint">PAY WITH</span>
-                    <div className="mt-2 grid grid-cols-3 gap-2">{(["ETH", "USDC", "USDT"] as Pay[]).map((p) => (
-                      <button key={p} onClick={() => setPay(p)} className={`rounded-[6px] border px-3 py-3 text-[16px] ${pay === p ? "border-accent bg-accent/15" : "border-white/20"}`}>{p}</button>))}
-                    </div></div>
-                </div>
-                <details className="group">
-                  <summary className="mono cursor-pointer text-[13px] tracking-[.06em] text-faint">OWNER & RECORDS (OPTIONAL)</summary>
-                  <div className="mt-4 space-y-4">
-                    <label className="block"><span className="text-[14px] text-muted">Owner (defaults to your wallet)</span>
-                      <input value={ownerInput} onChange={(e) => setOwnerInput(e.target.value)} placeholder={address ?? "0x…"} className="field mono mt-1 w-full px-3 py-2 text-[14px]" /></label>
-                    {ownerInput && !owner && <div className="text-[14px] text-[#ff9a8a]">Not a valid address.</div>}
-                    <label className="flex items-center gap-3 text-[15px]"><input type="checkbox" checked={pointAll} onChange={(e) => setPointAll(e.target.checked)} className="accent-[#ff6a3d]" /> Point the name at its owner on every EVM chain</label>
-                    <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Description" className="field w-full px-3 py-2 text-[15px]" />
-                    <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Website URL (https://…)" className="field w-full px-3 py-2 text-[15px]" />
-                    <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="IPFS website (ipfs://bafy…)" className="field mono w-full px-3 py-2 text-[14px]" />
+          {name && available === false && phase === "form" && (
+            <div className="glass p-6 text-[17px]">This name isn&rsquo;t available. <Link className="text-accent underline" href={`/name/?n=${encodeURIComponent(name)}`}>See who holds it</Link>.</div>
+          )}
+
+          {(!name || available !== false || phase !== "form") && (
+            <div className="glass flex flex-col gap-[30px] p-5 min-[720px]:p-[30px]">
+              {/* 3-node stepper */}
+              <div className="relative">
+                <div className="absolute left-[21px] right-[21px] top-5 h-[2px] bg-white/14" />
+                <div className="absolute left-[21px] top-5 h-[2px] bg-accent shadow-[0_0_10px_rgba(255,106,61,.7)] transition-[width] duration-500" style={{ width: `calc((100% - 42px) * ${pct / 100})` }} />
+                <ol className="relative flex justify-between">
+                  {["Commit", "Wait ~60s", "Register"].map((t, i) => (
+                    <li key={t} className={`flex flex-col gap-[10px] ${i === 0 ? "items-start" : i === 2 ? "items-end" : "items-center"}`}>
+                      <span className="rounded-full" style={{ background: "#0c1596" }}><CalloutNode active={stepOn[i]} className={stepOn[i] ? "" : "!border-white/50"} /></span>
+                      <span className="mono text-[12px] tracking-[.06em] text-faint">0{i + 1}</span>
+                      <span className="text-[15px] min-[720px]:text-[16px]">{t}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              {phase === "form" && (
+                <div className="flex flex-col gap-[26px]">
+                  <div className="grid gap-6 min-[720px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                    <div className="flex flex-col gap-[10px]">
+                      <span className="mono text-[12px] tracking-[.06em] text-faint">YEARS</span>
+                      <div className="grid grid-cols-5 gap-[6px]">{[1, 2, 3, 5, 10].map((y) => <Seg key={y} active={years === y} onClick={() => setYears(y)}>{y}</Seg>)}</div>
+                    </div>
+                    <div className="flex flex-col gap-[10px]">
+                      <span className="mono text-[12px] tracking-[.06em] text-faint">PAY WITH</span>
+                      <div className="grid grid-cols-3 gap-[6px]">{(["ETH", "USDC", "USDT"] as Pay[]).map((p) => <Seg key={p} active={pay === p} onClick={() => setPay(p)}>{p}</Seg>)}</div>
+                    </div>
                   </div>
-                </details>
-                <div className="flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-5">
-                  <div><div className="mono text-[12px] tracking-[.06em] text-faint">TOTAL</div><div className="text-[30px] tracking-[-0.03em]">{price?.label ?? "…"}</div>
-                    <div className="mono text-[12px] text-faint">+ gas · {labelLength(label) >= 4 ? "standard" : `${labelLength(label)}-character premium`} name</div></div>
-                  {!connected ? (
-                    <button onClick={() => open()} className="btn-accent px-6 py-4 text-[17px]">{conn === "reconnecting" || conn === "connecting" ? "Reconnecting your wallet…" : "Connect wallet"}</button>
-                  ) : (
-                    <button onClick={commit} disabled={busy || !owner} className="btn-accent px-6 py-4 text-[17px] disabled:opacity-50">Step 1 of 2: Commit</button>
+
+                  <div className="border-y border-white/10">
+                    <button type="button" aria-expanded={recordsOpen} onClick={() => setRecordsOpen((v) => !v)} className="flex w-full flex-wrap items-center justify-between gap-3 py-4 text-left">
+                      <span className="mono text-[13px] tracking-[.06em] text-faint">OWNER &amp; RECORDS (OPTIONAL)</span>
+                      <span className="mono flex items-center gap-[14px] text-[13px] text-muted">
+                        {owner ? (pointAll ? `Points at ${shortAddr(owner)} on every EVM chain` : `Owner ${shortAddr(owner)}`) : ownerInput ? "Not a valid owner address" : "Connect a wallet to set the owner"}
+                        <span className="flex h-9 w-9 items-center justify-center rounded-[4px] bg-white/8"><Chevron up={recordsOpen} /></span>
+                      </span>
+                    </button>
+                    {recordsOpen && (
+                      <div className="flex flex-col gap-4 pb-5">
+                        <label className="block"><span className="text-[14px] text-muted">Owner (defaults to your wallet)</span>
+                          <input value={ownerInput} onChange={(e) => setOwnerInput(e.target.value)} placeholder={address ?? "0x…"} className="field mono mt-1 w-full px-3 py-[10px] text-[14px]" /></label>
+                        {ownerInput && !owner && <div className="text-[14px] text-[#ff9a8a]">Not a valid address.</div>}
+                        <label className="flex items-center gap-3 text-[15px]"><input type="checkbox" checked={pointAll} onChange={(e) => setPointAll(e.target.checked)} className="accent-[#ff6a3d]" /> Point the name at its owner on every EVM chain</label>
+                        <div className="grid gap-3 min-[720px]:grid-cols-2">
+                          <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Description" className="field w-full px-3 py-[10px] text-[15px]" />
+                          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Website URL (https://…)" className="field w-full px-3 py-[10px] text-[15px]" />
+                        </div>
+                        <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="IPFS website (ipfs://bafy…)" className="field mono w-full px-3 py-[10px] text-[14px]" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-6 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between">
+                    <div className="flex flex-col gap-[6px]">
+                      <span className="mono text-[12px] tracking-[.06em] text-faint">TOTAL</span>
+                      <span className="text-[clamp(40px,4vw,56px)] leading-none tracking-[-0.04em]">{name ? price?.label ?? "…" : "—"}</span>
+                      <span className="mono text-[12px] text-faint">{name ? usdLine : "4+ characters from $3/yr"}</span>
+                    </div>
+                    {!connected ? (
+                      <CtaButton tall onClick={() => open()}>{reconnecting ? "Reconnecting your wallet…" : "Connect wallet"}</CtaButton>
+                    ) : (
+                      <CtaButton tall onClick={commit} disabled={!name || busy || !owner}>Step 1 of 2: Commit</CtaButton>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {(phase === "waiting" || phase === "ready") && pending && (
+                <div className="flex flex-col gap-6 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between">
+                  <div className="flex flex-col gap-2">
+                    <span className="mono text-[12px] tracking-[.06em] text-faint">COMMITTED · HIDING YOUR NAME FROM THE MEMPOOL</span>
+                    <span className="text-[clamp(40px,4vw,56px)] leading-none tracking-[-0.04em]">{phase === "waiting" ? <>Register in <span className="text-accent">{left}s</span></> : "Ready to register."}</span>
+                  </div>
+                  {!connected ? <CtaButton tall onClick={() => open()}>Connect wallet</CtaButton> : (
+                    <CtaButton tall onClick={register} disabled={phase !== "ready" || busy} note={phase === "waiting" ? `${left}s` : undefined}>
+                      Step 2 of 2: Register{pending.pay !== "ETH" ? ` (approve + pay ${pending.pay})` : ""}
+                    </CtaButton>
                   )}
                 </div>
-                <p className="mono text-[12px] leading-relaxed text-faint">Registration takes two transactions: a commit, then the register about a minute later, so nobody can front-run your name. You can close this page in between; it resumes here.</p>
-              </>
-            )}
-            {(phase === "waiting" || phase === "ready") && pending && (
-              <div className="space-y-5">
-                <div className="text-[22px]">Committed. {phase === "waiting" ? <>Register in <span className="mono text-accent">{left}s</span></> : "Ready to register."}</div>
-                <div className="h-1 overflow-hidden rounded bg-white/10"><div className="h-full bg-accent transition-all" style={{ width: `${phase === "ready" ? 100 : Math.max(2, ((62 - left) / 62) * 100)}%` }} /></div>
-                {!connected ? <button onClick={() => open()} className="btn-accent px-6 py-4 text-[17px]">Connect wallet</button> :
-                  <button onClick={register} disabled={phase !== "ready" || busy} className="btn-accent px-6 py-4 text-[17px] disabled:opacity-50">Step 2 of 2: Register {pending.pay !== "ETH" ? `(approve + pay ${pending.pay})` : ""}</button>}
-              </div>
-            )}
-            {phase === "done" && (
-              <div className="space-y-4">
-                <div className="text-[28px] tracking-[-0.03em]"><span className="text-accent">{name}</span> is yours.</div>
-                <p className="text-muted">It resolves on every EVM chain and shows its card on OpenSea. Make it your wallet&rsquo;s primary name so apps show it instead of 0x….</p>
-                <Link href={`/name/?n=${encodeURIComponent(name)}`} className="btn-accent inline-block px-6 py-4 text-[17px]">Manage {name} →</Link>
-              </div>
-            )}
-            <Steps steps={steps} />
-            {error && <div className="rounded-[6px] border border-[#ff9a8a]/40 bg-[#ff9a8a]/10 p-4 text-[15px] text-[#ffd0c8]">{error}</div>}
-          </div>
-        )}
+              )}
+
+              {phase === "done" && name && (
+                <div className="flex flex-col gap-6 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between">
+                  <div className="flex flex-col gap-3">
+                    <span className="break-all text-[clamp(36px,4vw,56px)] leading-none tracking-[-0.04em]"><span className="text-accent">{name}</span> is yours.</span>
+                    <span className="max-w-[520px] text-[17px] leading-[1.5] text-muted">It resolves on every EVM chain and shows its card on OpenSea. Make it your wallet&rsquo;s primary name so apps show it instead of 0x….</span>
+                  </div>
+                  <CtaButton tall href={`/name/?n=${encodeURIComponent(name)}`}>Manage {name}</CtaButton>
+                </div>
+              )}
+
+              <Steps steps={steps} />
+              {error && <div className="rounded-[6px] border border-[#ff9a8a]/40 bg-[#ff9a8a]/10 p-4 text-[15px] text-[#ffd0c8]">{error}</div>}
+            </div>
+          )}
+          <p className="mono max-w-[760px] text-[12px] leading-[1.6] text-faint">Two transactions: a commit, then the register about a minute later, so nobody can front-run your name. You can close this page in between; it resumes here.</p>
+        </div>
+
+        <aside className="flex flex-col gap-4 min-[1100px]:pt-[150px]">
+          <NameCard name={name ?? "yourname.asi"} className="w-full max-w-[380px] shadow-[0_40px_100px_rgba(0,0,0,.5)]" />
+          <dl className="flex max-w-[380px] flex-col text-[15px]">
+            {[["Token", "Wrapped ERC-1155"], ["Card art", "Onchain SVG"], ["Contracts owned by", "2-of-3 Safe"]].map(([k, v], i) => (
+              <div key={k} className={`flex justify-between py-3 ${i < 2 ? "border-b border-white/10" : ""}`}><dt className="text-muted">{k}</dt><dd>{v}</dd></div>
+            ))}
+          </dl>
+        </aside>
       </div>
-      <aside className="space-y-4">
-        <NameCard name={name ?? "yourname.asi"} className="w-full" />
-        <p className="mono text-[12px] leading-relaxed text-faint">Wrapped ERC-1155 with onchain card art. Every contract is owned by a 2-of-3 Safe.</p>
-      </aside>
     </div>
   );
 }

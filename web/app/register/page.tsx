@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Register a name", description: "Regi
 
 export default function Page() {
   return (
-    <PageShell kicker="REGISTER" title={<>Claim your <span className="text-accent">.asi</span> name</>}>
+    <PageShell wide>
       <Suspense fallback={<div className="mono text-faint">Loading…</div>}><RegisterFlow /></Suspense>
     </PageShell>
   );

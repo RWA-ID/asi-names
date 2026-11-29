@@ -49,11 +49,11 @@ export function ChevronSquare({ onOrange = false, chevron = false, className = "
   );
 }
 
-export function CodePanel({ file, context, children }: { file: string; context: string; children: ReactNode }) {
+export function CodePanel({ file, context, children }: { file: string; context: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0 overflow-hidden rounded-[6px] border border-white/10" style={{ background: "rgba(4,6,46,.72)" }}>
-      <div className="mono flex justify-between gap-4 border-b border-white/8 px-5 py-[14px] text-[12px] tracking-[.06em] text-faint">
-        <span>{file}</span><span className="text-right">{context}</span>
+      <div className="mono flex items-center justify-between gap-4 border-b border-white/8 px-5 py-[14px] text-[12px] tracking-[.06em] text-faint">
+        <span>{file}</span><span className="min-w-0 truncate text-right">{context}</span>
       </div>
       <pre className="code mono overflow-x-auto px-5 py-[22px] text-[13px] leading-[1.75] text-muted min-[720px]:text-[14px]">{children}</pre>
     </div>
@@ -75,3 +75,41 @@ export function NeonTrails({ viewBox, paths, className = "", style }: { viewBox:
     </svg>
   );
 }
+
+/** Orange CTA: label top-left, icon bottom-right (300x72 or 300x60). */
+export function CtaButton({ children, href, onClick, disabled, tall = false, icon = "arrow", className = "", note }: {
+  children: ReactNode; href?: string; onClick?: () => void; disabled?: boolean; tall?: boolean; icon?: "arrow" | "none"; className?: string; note?: ReactNode;
+}) {
+  const cls = `flex w-full shrink-0 justify-between gap-3 rounded-[6px] px-[14px] py-3 text-left font-medium min-[720px]:w-[300px] ${tall ? "h-[72px] text-[17px]" : "h-[60px] text-[16px]"} ${disabled ? "cursor-not-allowed bg-accent/25 text-white/70" : "btn-accent"} ${className}`;
+  const inner = <><span>{children}</span><span className="mono self-end text-[13px] font-normal">{note ?? (icon === "arrow" && <Arrow color={disabled ? "rgba(255,255,255,.7)" : "#04062e"} />)}</span></>;
+  if (href) return <a href={href} className={cls}>{inner}</a>;
+  return <button type="button" onClick={onClick} disabled={disabled} className={cls}>{inner}</button>;
+}
+
+export type Tone = "idle" | "ok" | "warn" | "bad";
+export const TONE_COLOR: Record<Tone, string> = { idle: "#aab3ff", ok: "#9dffc8", warn: "#ffd27a", bad: "#ff9a8a" };
+export function StatusDot({ tone }: { tone: Tone }) {
+  return <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: TONE_COLOR[tone] }} />;
+}
+
+export function Chip({ children, variant = "muted" }: { children: ReactNode; variant?: "muted" | "primary" | "ok" | "warn" }) {
+  const v = {
+    muted: "border border-white/22 text-muted",
+    primary: "bg-accent text-navy-900",
+    ok: "border border-[rgba(157,255,200,.4)] text-[#9dffc8]",
+    warn: "border border-[rgba(255,210,122,.4)] text-[#ffd27a]",
+  }[variant];
+  return <span className={`mono inline-flex items-center rounded-[4px] px-[10px] py-[7px] text-[12px] tracking-[.06em] ${v}`}>{children}</span>;
+}
+
+/** Segmented option button (years / pay with). */
+export function Seg({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" aria-pressed={active} onClick={onClick}
+      className={`rounded-[6px] border py-[14px] text-center text-[17px] transition-colors ${active ? "border-accent bg-accent/16 text-white" : "border-white/20 text-muted hover:border-white/50"}`}>
+      {children}
+    </button>
+  );
+}
+
+export const fmtLong = (unix: number) => new Date(unix * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).toUpperCase();

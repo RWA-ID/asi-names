@@ -95,8 +95,9 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
         )}
       </div>
 
-      <button onClick={() => open()} title={address} className="btn-ghost mono h-[60px] max-w-[260px] truncate px-5 text-[13px] tracking-[.06em] text-muted hover:text-white">
-        {status === "connected" && address ? (primary ?? shortAddr(address)) : status === "reconnecting" || status === "connecting" ? "Reconnecting…" : "Connect wallet"}
+      <button onClick={() => open()} title={address} className="btn-ghost mono flex h-[60px] max-w-[260px] items-center gap-[10px] px-5 text-[13px] tracking-[.06em] text-muted hover:text-white">
+        {status === "connected" && address && <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#9dffc8]" />}
+        <span className="truncate">{status === "connected" && address ? (primary ?? shortAddr(address)) : status === "reconnecting" || status === "connecting" ? "Reconnecting…" : "Connect wallet"}</span>
       </button>
     </header>
   );
