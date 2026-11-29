@@ -107,6 +107,8 @@ export default function Page() {
               <Chip variant="ok">ALL VERIFIED ON ETHERSCAN</Chip>
               <a href={`https://app.safe.global/home?safe=eth:${SAFE}`} target="_blank" rel="noopener noreferrer"><Chip>OWNER · 2-OF-3 SAFE {SAFE.slice(0, 6)}…{SAFE.slice(-4)}</Chip></a>
               <Chip>.ASI LOCKED IN ROOT</Chip>
+              <a href={SITE.github} target="_blank" rel="noopener noreferrer"><Chip>SOURCE ON GITHUB ↗</Chip></a>
+              <a href={`${SITE.github}/security/policy`} target="_blank" rel="noopener noreferrer"><Chip>SECURITY POLICY ↗</Chip></a>
             </div>
             <ul className="rounded-[6px] border border-white/10 px-[22px]" style={{ background: "rgba(4,6,46,.55)" }}>
               {CONTRACTS.map(([n, a, d], i) => (
