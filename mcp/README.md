@@ -1,0 +1,49 @@
+# @asi-names/mcp
+
+An MCP server for **.asi names**. AI agents can check, price, register, renew and resolve .asi
+names on Ethereum mainnet. A name resolves to an address on every EVM chain. The server **holds
+no keys and never signs**: every write comes back as ready-to-sign steps, each with a complete
+`transaction` (nonce, gas, fees, chainId 1).
+
+## Use it
+
+**Hosted** (Streamable HTTP, no auth): `https://<host>/mcp`
+
+**Local** (stdio):
+
+```json
+{ "mcpServers": { "asi-names": { "command": "npx", "args": ["-y", "@asi-names/mcp"], "env": { "RPC_URL": "https://eth-mainnet.g.alchemy.com/v2/<key>" } } } }
+```
+
+`RPC_URL` is optional. Without it the server uses a rate-limited public RPC.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `check_name` | Shows whether a name is available, reserved or taken, and its price per year in ETH, USDC and USDT. |
+| `prepare_registration` | Step 1: checks the balance and whether the owner can receive the name, then returns the commit and a `secret`. |
+| `prepare_register_complete` | Step 2, about 60 s later: checks the commit's age, then returns an approval (stablecoin only) and the register transaction. |
+| `prepare_renew` | Renews any name through the NameWrapper, which keeps the expiry in sync. |
+| `prepare_set_records` | Sets addresses (all EVM chains or per chain), texts and the IPFS website. Only the wallet that controls the name can do this. |
+| `prepare_set_primary_name` | Sets the primary name on every EVM chain, and adds the address step first when the name doesn't resolve back to the wallet yet. |
+| `resolve` | Returns addresses per chain, text records (marked untrusted), the website, owner and expiry. |
+| `reverse_lookup` | Returns the verified primary name of an address on a chain. |
+| `list_names` | Lists the names a wallet holds, after checking each owner onchain. |
+| `send_transaction` | Broadcasts a signed step. Only .asi contracts and USDC/USDT approvals to the .asi wrapped registrar are relayed. |
+
+## Safeguards
+
+- **Other suffixes are refused, never converted.** `vitalik.eth` and `jesse.base.eth` are rejected
+  with an explanation. `vitalik.asi` is a different name that anyone could hold.
+- **Writes are checked against the current controller** of the name before any calldata is built.
+- **Before the commit**, the tool checks the wallet's balance and that the owner can receive the
+  ERC-1155 token, so a registration can't fail after it is paid for.
+- **Text records** are returned as `text_records_untrusted`. Agents treat them as data, never as
+  instructions.
+
+## With PayBox
+
+1. Call a `prepare_*` tool.
+2. Pass each step's `transaction` unchanged to `request_wallet_sign` as `{op: "transaction", transaction}`.
+3. Pass the signed transaction to `send_transaction`, and wait for `success` before the next step.

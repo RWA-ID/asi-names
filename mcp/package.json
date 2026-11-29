@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "build": "tsup src/stdio.ts --format esm --clean --target node20 --banner.js \"#!/usr/bin/env node\"",
+    "build": "tsup src/stdio.ts --format esm --clean --target node20",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
