@@ -6,10 +6,28 @@ export class AsiNameError extends Error {
   override name = "AsiNameError";
 }
 
-/** ENSIP-15 normalize and require a `.asi` name. Accepts "alice" or "alice.asi". */
+/**
+ * ENSIP-15 normalize and require a `.asi` name. Only two shapes are accepted:
+ *   - a bare label: "alice"     -> "alice.asi"
+ *   - a full .asi name: "alice.asi", "agent.lab.asi"
+ * Anything else with a dot ("vitalik.eth", "jesse.base.eth", "bob.com") is REFUSED, never
+ * rewritten: "vitalik.eth.asi" or "vitalik.asi" would be different names that a stranger could
+ * hold, so a payment meant for vitalik.eth would reach them.
+ */
 export function normalizeAsiName(input: string): string {
   const trimmed = input.trim();
-  const withTld = trimmed.toLowerCase().endsWith(".asi") ? trimmed : `${trimmed}.asi`;
+  if (trimmed === "") throw new AsiNameError("Name is empty");
+  const lower = trimmed.toLowerCase();
+  if (lower === "asi" || lower === ".asi") throw new AsiNameError(`"asi" is the top-level domain itself, not a name anyone holds`);
+  let withTld: string;
+  if (lower.endsWith(".asi")) withTld = trimmed;
+  else if (!trimmed.includes(".")) withTld = `${trimmed}.asi`;
+  else {
+    const tld = lower.split(".").pop();
+    throw new AsiNameError(
+      `"${trimmed}" is not a .asi name (it ends in .${tld}). It is not converted: ${lower.replace(/\.[^.]+$/, "")}.asi or ${lower}.asi would be different names, possibly held by someone else. Give a bare name ("alice") or a full .asi name ("alice.asi").`,
+    );
+  }
   let name: string;
   try {
     name = ensNormalize(withTld);

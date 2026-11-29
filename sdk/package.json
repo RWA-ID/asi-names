@@ -1,6 +1,6 @@
 {
   "name": "@asi-names/sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Resolve and register .asi names (Ethereum mainnet, resolves on every EVM chain, fully onchain).",
   "license": "MIT",
   "type": "module",

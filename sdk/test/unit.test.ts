@@ -8,9 +8,18 @@ describe("names", () => {
     expect(normalizeAsiName("Agent.Lab.ASI")).toBe("agent.lab.asi");
     expect(() => normalizeAsiName("bad..asi")).toThrow();
   });
+  it("refuses other TLDs instead of rewriting them (payment-safety)", () => {
+    expect(() => normalizeAsiName("vitalik.eth")).toThrow(/not a \.asi name/);
+    expect(() => normalizeAsiName("jesse.base.eth")).toThrow(/not a \.asi name/);
+    expect(() => normalizeAsiName("bob.com")).toThrow(/not a \.asi name/);
+    expect(() => normalizeAsiName("asi")).toThrow(/top-level domain/);
+    expect(() => normalizeAsiName("")).toThrow();
+    expect(normalizeAsiName("vitalik.eth.asi")).toBe("vitalik.eth.asi"); // explicit full .asi name is fine
+  });
   it("finds the second-level label", () => {
     expect(secondLevelLabel("agent.lab.asi")).toBe("lab");
     expect(secondLevelLabel("x")).toBe("x");
+    expect(() => secondLevelLabel("x.eth")).toThrow();
   });
   it("dns-encodes", () => {
     expect(dnsEncode("x402fi.asi")).toBe("0x067834303266690361736900");
