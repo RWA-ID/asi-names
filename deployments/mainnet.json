@@ -20,7 +20,7 @@
   "sunriseEnd": 1801093247,
   "tldLocked": true,
   "reserved": 161,
-  "StaticMetadataService": "0xE5bBeB3bEF9A849D24A644421aCE49ca440505Af",
+  "StaticMetadataService": "0xe5bbEb3bEF9a849D24A644421ace49ca440505Af",
   "compiler": {
     "solc": "0.8.26",
     "optimizerRuns": 1200,
@@ -43,6 +43,11 @@
       "file": "deployments/safe-batch-03-wrap-safe-names.json",
       "status": "executed 2026-11-29 (verified: 27/27 wrapped, owned by the Safe, PublicResolver set)",
       "what": "wrap the Safe's 27 names (card art) + set PublicResolver; fork-simulated OK 4.5M gas"
+    },
+    {
+      "file": "deployments/safe-batch-04-names-asi-contenthash.json",
+      "status": "pending signature",
+      "what": "names.asi contenthash -> ipfs://bafybeibmq\u2026vtfi (fork-simulated OK, 106k gas, resolves back via SDK)"
     }
   ],
   "mcp": {
@@ -56,5 +61,12 @@
     "canonical": "asinames.xyz",
     "redirect": "asidomains.xyz + www -> asinames.xyz (301, Worker asidomains-redirect)",
     "email": "contact@asinames.xyz (Cloudflare Email Routing)"
+  },
+  "web": {
+    "url": "https://asinames.xyz",
+    "www": "https://www.asinames.xyz",
+    "worker": "asinames-web (https://asinames-web.dmpay.workers.dev)",
+    "ipfsCid": "bafybeibmqne4cuyxusgjbf2ilihkcgaf3gxpmjpcsloofowrp5ogs5vtfi",
+    "mirror": "names.asi (contenthash via Safe batch 04)"
   }
 }

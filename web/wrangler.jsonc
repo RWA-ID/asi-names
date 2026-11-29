@@ -1,0 +1,11 @@
+{
+  // asinames.xyz: static export served from Workers static assets. Deploy: npm run build && npx wrangler deploy
+  "name": "asinames-web",
+  "compatibility_date": "2026-09-01",
+  "assets": { "directory": "./out", "not_found_handling": "404-page" },
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "asinames.xyz", "custom_domain": true },
+    { "pattern": "www.asinames.xyz", "custom_domain": true }
+  ]
+}

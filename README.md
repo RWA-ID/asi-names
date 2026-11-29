@@ -1,50 +1,389 @@
 # .asi names
 
-Site: https://asinames.xyz · MCP: https://mcp.asinames.xyz/mcp · npm: `@asi-names/sdk`, `@asi-names/mcp` · Contact & security reports: contact@asinames.xyz
+**Onchain names for AI agents.** `.asi` is a naming system on Ethereum mainnet, forked from ENS v1
+([`ensdomains/ens-contracts`](https://github.com/ensdomains/ens-contracts) v1.7.0, MIT). One `.asi` name
+resolves to a wallet on **every EVM chain** through ENSIP-11/19 address records, read from a single
+mainnet UniversalResolver. Resolution is **fully onchain: no gateways, no CCIP-Read**.
 
-A `.asi` naming system on Ethereum mainnet, forked from ENS v1 (`ensdomains/ens-contracts` v1.7.0, MIT).
-Everything resolves onchain, with no gateway and no CCIP. A name resolves on every EVM chain through
-ENSIP-11/19 address records, read from one mainnet UniversalResolver.
-
-## Contracts
-
-| Contract | Source |
+| | |
 |---|---|
-| `ENSRegistry`, `Root` | ENS, unchanged |
-| `BaseRegistrarImplementation` (ERC-721) | ENS, deployed for `namehash("asi")` |
-| `NameWrapper` | ENS, retargeted from `.eth` to `.asi` (node, labelhash, `\x03asi\x00`) |
-| `PublicResolver` | ENS, unchanged. `addr(node, coinType)` falls back to the default EVM record `0x80000000` |
-| `ReverseRegistrar` / `DefaultReverseRegistrar` + `DefaultReverseResolver` | ENS. The default resolver is a wildcard on `reverse`, so one primary name works on every EVM chain |
-| `UniversalResolver` | ENS, with an empty batch-gateway list |
-| `contracts/asi/ASIRegistrarController.sol` | Forked from ETHRegistrarController. Accepts 1+ character names and payment in ETH or USDC/USDT |
-| `contracts/asi/ASIPriceOracle.sol` | USD tiers: $300 / $100 / $25 / $3 per year (1 / 2 / 3 / 4+ characters). Chainlink ETH/USD with a staleness check. ENS exponential premium on expired names |
-| `contracts/asi/ASIDNSClaim.sol` | Trademark sunrise. The Safe reserves `label -> domain`. The domain holder proves `_asi.<domain> TXT "a=0x<owner>"` through the ENS mainnet DNSSEC oracle |
+| Website | https://asinames.xyz (redirect: asidomains.xyz) · IPFS mirror: `names.asi` |
+| MCP server (AI agents) | https://mcp.asinames.xyz/mcp · stdio: `npx -y @asi-names/mcp` |
+| SDK | [`@asi-names/sdk`](https://www.npmjs.com/package/@asi-names/sdk) |
+| MCP package | [`@asi-names/mcp`](https://www.npmjs.com/package/@asi-names/mcp) |
+| X | [@asidomains](https://x.com/asidomains) |
+| Contact & security reports | contact@asinames.xyz |
+| Admin | ASI Safe [`0x589198Af132Aa196866478677535EE2F343a945C`](https://app.safe.global/home?safe=eth:0x589198Af132Aa196866478677535EE2F343a945C) (2-of-3, Safe v1.5.0) |
 
-Every role ends with the ASI Safe `0x589198Af132Aa196866478677535EE2F343a945C` (2-of-3).
-The deployer keeps no roles, and the tests check this.
+> `.asi` is **not** an ICANN top-level domain. ICANN has received applications for the string "asi" in
+> its 2026 new gTLD round. A DNS `.asi`, if ever delegated, would be a separate system. See the
+> [Disclaimer](https://asinames.xyz/disclaimer/).
 
-## Develop
+---
+
+## Contents
+
+1. [How it works](#how-it-works)
+2. [Mainnet contracts](#mainnet-contracts)
+3. [External dependencies](#external-dependencies)
+4. [Roles and admin powers](#roles-and-admin-powers)
+5. [Pricing](#pricing)
+6. [Registering, renewing, wrapping](#registering-renewing-wrapping)
+7. [Resolution on every EVM chain](#resolution-on-every-evm-chain)
+8. [Primary names](#primary-names)
+9. [NFT card art](#nft-card-art)
+10. [Trademark sunrise (DNSSEC claims)](#trademark-sunrise-dnssec-claims)
+11. [Reserved names](#reserved-names)
+12. [SDK, MCP server and web app](#sdk-mcp-server-and-web-app)
+13. [Repository layout](#repository-layout)
+14. [Develop and test](#develop-and-test)
+15. [Deployment history](#deployment-history)
+16. [Security notes](#security-notes)
+17. [License](#license)
+
+---
+
+## How it works
+
+```
+                     ┌──────────────── Ethereum mainnet ────────────────┐
+  any app / agent    │                                                   │
+  on any EVM chain ──┼─► UniversalResolver ──► ENSRegistry ──► PublicResolver
+                     │        (no gateways)       (.asi root)    addr(node, 0x80000000 | chainId)
+                     │                                           falls back to the default EVM record
+                     │                                                   │
+  register ──────────┼─► ASIWrappedRegistrar ──► ASIRegistrarController ─► BaseRegistrar (ERC-721)
+  (ETH/USDC/USDT)    │        └──────────────────────────────────────────► NameWrapper (ERC-1155 + card)
+                     └───────────────────────────────────────────────────┘
+```
+
+- **Registry.** An ENS-style registry whose root is owned by `Root`. `.asi` is assigned to the
+  BaseRegistrar and **permanently locked** (`Root.locked(keccak256("asi")) == true`), so not even
+  the Safe can reassign the TLD.
+- **Names.** Second-level names (`alice.asi`) are ERC-721 tokens in the BaseRegistrar. Wrapping
+  turns them into ERC-1155 tokens in the NameWrapper, which carry fuses, subnames and the onchain
+  card art. Names registered through the wrapped registrar, the website, the SDK or the MCP are
+  wrapped automatically.
+- **Records.** The PublicResolver stores addresses (ENSIP-9/11), text records and an EIP-1577
+  contenthash (IPFS/IPNS websites).
+- **Resolution.** The UniversalResolver resolves any name in one call, entirely onchain. Its
+  batch-gateway list is empty.
+
+---
+
+## Mainnet contracts
+
+All contracts are on **Ethereum mainnet (chain 1)** and verified on Etherscan. They were compiled
+with solc 0.8.26, 1200 optimizer runs and the `cancun` EVM.
+
+### Core (ENS v1.7.0 fork)
+
+| Contract | Address | Source | Notes |
+|---|---|---|---|
+| ENSRegistry | [`0x0B37f0F4f16d495449a1B276d0e49a7b47778a61`](https://etherscan.io/address/0x0B37f0F4f16d495449a1B276d0e49a7b47778a61) | `contracts/ens/registry/ENSRegistry.sol` | The `.asi` root registry. Unchanged from ENS. |
+| Root | [`0x41d9199feEEa1E127d1A8b351B6f09010ca569dE`](https://etherscan.io/address/0x41d9199feEEa1E127d1A8b351B6f09010ca569dE) | `contracts/ens/root/Root.sol` | Owns the root node. `.asi` is locked. |
+| BaseRegistrarImplementation | [`0x961a030ED67F52Ab0589C6E0F41c9B50D16e3e12`](https://etherscan.io/address/0x961a030ED67F52Ab0589C6E0F41c9B50D16e3e12) | `contracts/ens/ethregistrar/BaseRegistrarImplementation.sol` | ERC-721 for `*.asi` (token ID = labelhash). 90-day grace period. No `tokenURI`, so unwrapped names have no art. |
+| NameWrapper | [`0xDbD333d657a56fA884Df3661B14460C8d9165b5E`](https://etherscan.io/address/0xDbD333d657a56fA884Df3661B14460C8d9165b5E) | `contracts/ens/wrapper/NameWrapper.sol` | ERC-1155 (token ID = namehash). Retargeted from `.eth` to `.asi`: node, labelhash and `\x03asi\x00`. |
+| PublicResolver | [`0xf8583956Da77F2f69162056DE9c029D264dC761E`](https://etherscan.io/address/0xf8583956Da77F2f69162056DE9c029D264dC761E) | `contracts/ens/resolvers/PublicResolver.sol` | Holds addr, text, contenthash and ABI records. `addr(node, evmCoinType)` falls back to coin type `0x80000000`. |
+| UniversalResolver | [`0x862F5eca96515B9F53768800f03509987bf0caCA`](https://etherscan.io/address/0x862F5eca96515B9F53768800f03509987bf0caCA) | `contracts/ens/universalResolver/UniversalResolver.sol` | `resolve(name, data)`, `reverse(addr, coinType)`. **Use this to resolve.** |
+| GatewayProvider | [`0x86D8196Ced9369461Fb4C565E5722C108A702918`](https://etherscan.io/address/0x86D8196Ced9369461Fb4C565E5722C108A702918) | `contracts/ens/ccipRead/GatewayProvider.sol` | Batch-gateway list for the UniversalResolver. It is **empty** (fully onchain). |
+| ReverseRegistrar | [`0xD5776A1E861723a43f6C85048E159D7C14Ee9F5E`](https://etherscan.io/address/0xD5776A1E861723a43f6C85048E159D7C14Ee9F5E) | `contracts/ens/reverseRegistrar/ReverseRegistrar.sol` | `addr.reverse` (Ethereum primary names). |
+| DefaultReverseRegistrar | [`0xBEa7cD170314A6a22FEda3547cE8FE9C57E15bf9`](https://etherscan.io/address/0xBEa7cD170314A6a22FEda3547cE8FE9C57E15bf9) | `contracts/ens/reverseRegistrar/DefaultReverseRegistrar.sol` | `default.reverse`: one primary name for every EVM chain (ENSIP-19). |
+| DefaultReverseResolver | [`0x9834C10b40acfac53624a89f7C0606710f6b68c7`](https://etherscan.io/address/0x9834C10b40acfac53624a89f7C0606710f6b68c7) | `contracts/ens/reverseResolver/DefaultReverseResolver.sol` | Set on `default.reverse` and as a **wildcard on `reverse`**, so `{addr}.{anyEvmCoinType}.reverse` returns the default primary name. |
+| StaticMetadataService | [`0xe5bbEb3bEF9a849D24A644421ace49ca440505Af`](https://etherscan.io/address/0xe5bbEb3bEF9a849D24A644421ace49ca440505Af) | `contracts/ens/wrapper/StaticMetadataService.sol` | The NameWrapper's original metadata (a placeholder). Replaced by ASIMetadataService in batch 01. |
+
+### `.asi` contracts (new)
+
+| Contract | Address | Source | What it does |
+|---|---|---|---|
+| ASIRegistrarController | [`0xeFd488CaD139eAb30d63C7e16A286f6Afe2F26EB`](https://etherscan.io/address/0xeFd488CaD139eAb30d63C7e16A286f6Afe2F26EB) | `contracts/asi/ASIRegistrarController.sol` | Commit/reveal registrar forked from `ETHRegistrarController`. It accepts **1+ character** names and payment in ETH, USDC or USDT (`registerWithToken`, `renewWithToken`). Its ETH ABI is the same as ENS's. Commitments are valid from 60 s to 24 h. |
+| ASIPriceOracle | [`0x7cA636391B8cC4da9c5a93308Bc60fe09af8cfe7`](https://etherscan.io/address/0x7cA636391B8cC4da9c5a93308Bc60fe09af8cfe7) | `contracts/asi/ASIPriceOracle.sol` | USD price tiers. Converts to ETH with Chainlink ETH/USD and reverts if the feed is more than 3 h old. Adds the ENS exponential premium on expired names ($100M halving daily over 21 days). `priceUSD()` is used for stablecoins. |
+| ASIWrappedRegistrar | [`0xc8280A388469E1f619cef154bDba6E67465f30d8`](https://etherscan.io/address/0xc8280A388469E1f619cef154bDba6E67465f30d8) | `contracts/asi/ASIWrappedRegistrar.sol` | Registers **and wraps** in two transactions. The secret is bound to the wrapped owner, so a commitment can't be front-run and redirected. It renews **through the NameWrapper** so the wrapper expiry stays in sync, and `sync(label)` repairs names renewed directly on the controller. |
+| ASIMetadataService | [`0x5591A2B89769aEE3B2bA481830A54a393E02A2c8`](https://etherscan.io/address/0x5591A2B89769aEE3B2bA481830A54a393E02A2c8) | `contracts/asi/ASIMetadataService.sol` | Fully onchain ERC-1155 metadata: JSON plus an SVG card built from the name. `svg(name)` and `json(name)` are public views. |
+| ASIDNSClaim | [`0xe78eC9D71AB25A62821Ae2f6473f4F628ED3afC0`](https://etherscan.io/address/0xe78eC9D71AB25A62821Ae2f6473f4F628ED3afC0) | `contracts/asi/ASIDNSClaim.sol` + `ASIClaimChecker.sol` | Trademark sunrise. Holds reserved names until `sunriseEnd` (1801093247 = 2027-01-27). `proveAndClaim` verifies `_asi.<domain> TXT "a=0x<owner>"` with DNSSEC. The Safe can also `assign` names manually and swap the oracle with `setOracle`. |
+| DNSSECImpl | [`0x7d0198fCd316E10a354c7B0aCa357C0439dfD4AA`](https://etherscan.io/address/0x7d0198fCd316E10a354c7B0aCa357C0439dfD4AA) | `contracts/ens/dnssec-oracle/DNSSECImpl.sol` | Our own DNSSEC oracle, trusting **root KSK 20326 and 38696**. See [Trademark sunrise](#trademark-sunrise-dnssec-claims) for why. |
+
+Machine-readable: [`deployments/mainnet.json`](deployments/mainnet.json). The SDK exports the same addresses as `ASI_CONTRACTS`.
+
+### Useful constants
+
+| | |
+|---|---|
+| `namehash("asi")` | `0xbc2f332e8aea2d6fa479b875008d7cae2a833e44b2bd61f1335c3f923ce88a1e` |
+| `labelhash("asi")` | `0x3b7d4a860d02065f5536bc6eeb32cd9607ef3b01250f34474f525c75fafcb49b` |
+| Default EVM coin type (ENSIP-19) | `0x80000000` |
+| Coin type for chain `id` (ENSIP-11) | `0x80000000 \| id` (Ethereum itself uses `60`) |
+| Deployment start block | 26,517,023 |
+
+---
+
+## External dependencies
+
+| Dependency | Address | Used by |
+|---|---|---|
+| Chainlink ETH/USD | [`0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419`](https://etherscan.io/address/0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419) | ASIPriceOracle (8 decimals, 3 h staleness limit) |
+| USDC | [`0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48`](https://etherscan.io/address/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48) | ASIRegistrarController (6 decimals) |
+| USDT | [`0xdAC17F958D2ee523a2206206994597C13D831ec7`](https://etherscan.io/address/0xdAC17F958D2ee523a2206206994597C13D831ec7) | ASIRegistrarController (6 decimals, `SafeERC20`) |
+| ENS RSASHA1 algorithm (5, 7) | [`0x58E0383E21f25DaB957F6664240445A514E9f5e8`](https://etherscan.io/address/0x58E0383E21f25DaB957F6664240445A514E9f5e8) | DNSSECImpl (stateless verifier) |
+| ENS RSASHA256 algorithm (8) | [`0xaee0E2c4d5AB2fc164C8b0Cc8D3118C1c752C95E`](https://etherscan.io/address/0xaee0E2c4d5AB2fc164C8b0Cc8D3118C1c752C95E) | DNSSECImpl |
+| ENS P256SHA256 algorithm (13) | [`0xB091C4F6FAc16eDDA5Ee1E0f4738f80011905878`](https://etherscan.io/address/0xB091C4F6FAc16eDDA5Ee1E0f4738f80011905878) | DNSSECImpl (uses the EIP-7951 P-256 precompile) |
+| ENS SHA1 digest (1) | [`0x9c9fcEa62bD0A723b62A2F1e98dE0Ee3df813619`](https://etherscan.io/address/0x9c9fcEa62bD0A723b62A2F1e98dE0Ee3df813619) | DNSSECImpl |
+| ENS SHA256 digest (2) | [`0xCFe6edBD47a032585834A6921D1d05CB70FcC36d`](https://etherscan.io/address/0xCFe6edBD47a032585834A6921D1d05CB70FcC36d) | DNSSECImpl |
+
+---
+
+## Roles and admin powers
+
+The deployer (`0x5f11…165b`) **keeps no roles**. `tools/verify-onchain.sh` checks every line below
+against mainnet.
+
+| Contract | Owner | Controllers / operators | What the owner can do |
+|---|---|---|---|
+| Root | Safe | Safe | Set the root resolver, and assign or lock TLDs **other than** `.asi` (locked). |
+| BaseRegistrar | Safe | ASIRegistrarController, NameWrapper, ASIDNSClaim | Add or remove controllers. Controllers can register **available** names and renew; **nobody can take a registered name**. |
+| NameWrapper | Safe | ASIWrappedRegistrar | Set the metadata service, set controllers (who can register available names and renew), and offer an opt-in upgrade contract. |
+| ASIRegistrarController | Safe | — | Accept or remove stablecoins, withdraw fees to the Safe (`withdraw` and `withdrawToken` can be called by anyone and always pay the Safe). |
+| ASIPriceOracle | Safe | — | `setRentPrices` and `setPremium`. Changes never affect time already paid for. |
+| ASIWrappedRegistrar | Safe | — | Withdraw renewal fees to the Safe. |
+| ASIDNSClaim | Safe | — | `reserve`/`unreserve` (until sunrise end), `assign`, `setOracle`. |
+| ReverseRegistrar / DefaultReverseRegistrar | Safe | ASIRegistrarController | Set controllers and the default resolver. |
+| DNSSECImpl | Safe | — | `setAlgorithm` and `setDigest`. The anchors are fixed at construction. |
+| GatewayProvider | Safe | — | Set batch-gateway URLs. The list is empty and is kept empty on purpose. |
+| PublicResolver, UniversalResolver, metadata services, ENSRegistry | — | — | No admin over records. Only a name's owner, or an approved operator, can write its records. |
+
+---
+
+## Pricing
+
+Yearly rent depends on the label's length in Unicode code points (`StringUtils.strlen`):
+
+| Length | Price / year |
+|---|---|
+| 1 character | $300 |
+| 2 characters | $100 |
+| 3 characters | $25 |
+| 4+ characters | $3 |
+
+- You can pay in **ETH** (via Chainlink ETH/USD, rounded up; the website adds a 3% buffer and the
+  excess is refunded in the same transaction), **USDC** or **USDT** (rounded up to the token's 6
+  decimals). Ethereum gas is extra.
+- **Expiry:** a name has a 90-day grace period in which only the owner can renew. After that it is
+  released at a premium that starts at $100M and halves every day over 21 days.
+- The minimum registration is 28 days. Commitments are valid from 60 s to 24 h.
+
+---
+
+## Registering, renewing, wrapping
+
+**Recommended path (wrapped, with card art):** use `ASIWrappedRegistrar`.
+
+```
+1. c = ASIWrappedRegistrar.makeCommitment(args)   // args.wrappedOwner is bound into the secret
+   ASIRegistrarController.commit(c)
+2. wait ≥ 60 s (≤ 24 h)
+3. ASIWrappedRegistrar.register{value}(args)       // ETH, or registerWithToken(args, USDC|USDT) after approve
+```
+
+`RegisterArgs = (label, wrappedOwner, duration, userSecret, resolver, data[], ownerControlledFuses, referrer)`.
+`data` holds PublicResolver calls (`setAddr`, `setText`, `setContenthash`) for the name's node, and
+they run during registration.
+
+- **Renew:** call `ASIWrappedRegistrar.renew{value}(label, duration)` or `renewWithToken`. Anyone
+  can renew any name. Renewing **through the NameWrapper** keeps the wrapper's expiry in sync.
+  Renewing directly on `ASIRegistrarController.renew` only extends the registrar, and after the old
+  wrapper expiry the owner would appear gone. Call `ASIWrappedRegistrar.sync(label)` (free) to repair
+  that.
+- **Wrap an unwrapped name:** call `BaseRegistrar.setApprovalForAll(NameWrapper, true)`, then
+  `NameWrapper.wrapETH2LD(label, owner, 0, PublicResolver)`. Names delivered by the trademark claim
+  or by a Safe assignment arrive unwrapped.
+- **Unwrapped registration** (ENS-compatible ABI): `ASIRegistrarController.register(Registration)`.
+  The name has no card art until it is wrapped.
+
+---
+
+## Resolution on every EVM chain
+
+1. DNS-encode the name and call `UniversalResolver.resolve(name, data)` on mainnet.
+2. For an EVM chain, use `data = addr(namehash(name), 0x80000000 | chainId)`. For Ethereum itself
+   use `addr(node)` or coin type `60`.
+3. If the name has no record for that chain, the PublicResolver returns the **default EVM record**
+   (`0x80000000`). One `setAddr(node, 0x80000000, addr)` therefore covers every EVM chain, and a
+   per-chain record overrides it.
+
+```ts
+import { createAsiClient } from "@asi-names/sdk";
+const asi = createAsiClient({ rpcUrl: MAINNET_RPC });
+await asi.getAddress("myagent.asi", { chainId: 8453 });  // Base
+await asi.getContenthash("myagent.asi");                 // ipfs://bafy…
+```
+
+Names given with another suffix (`vitalik.eth`, `jesse.base.eth`) are **refused, never rewritten**
+by the SDK, MCP and website. `vitalik.eth.asi` would be a different name that a stranger could hold.
+
+---
+
+## Primary names
+
+- `DefaultReverseRegistrar.setName(name)` sets one primary name for **every EVM chain**.
+- `UniversalResolver.reverse(addressBytes, coinType)` resolves `{addr}.{coinType}.reverse`. It walks
+  up to the wildcard DefaultReverseResolver on `reverse`, then **verifies** the name's forward
+  address. A primary name that doesn't resolve back to the address is ignored.
+- `ReverseRegistrar.setName(name)` sets an Ethereum-specific (`addr.reverse`) record, which takes
+  precedence on chain 1.
+
+---
+
+## NFT card art
+
+The NameWrapper's `uri(id)` comes from **ASIMetadataService**. It returns
+`data:application/json;base64,…` with the name, a `Length` trait, and an SVG card:
+- 360×360, `#0b0908` background
+- a glowing orange `#ff6a1f` rule and a top-right L-bracket
+- the name in Helvetica Neue 600
+
+The text size follows the name's **rendered width**: 40px if it fits the 304px content area,
+otherwise 28px, otherwise `label….asi` with the suffix kept. Advance widths were measured in Chrome.
+
+The art shows on OpenSea in the **NameWrapper** collection (ERC-1155). Items in the BaseRegistrar's
+ERC-721 collection have no `tokenURI` and stay blank.
+
+---
+
+## Trademark sunrise (DNSSEC claims)
+
+- Until **2027-01-27** (`sunriseEnd = 1801093247`), 161 brand labels are held by `ASIDNSClaim`. Each
+  is tied to one DNS domain (list: [`reserve/brands.csv`](reserve/brands.csv), DNSSEC status:
+  [`reserve/status.csv`](reserve/status.csv)).
+- **To claim:** on a DNSSEC-signed domain, publish `_asi.<domain> TXT "a=0x<owner>"`, then call
+  `proveAndClaim(label, dnsWireName, proof)`. The name goes to `<owner>` with **one free year**
+  (expiry = sunrise end + 365 days). `tools/claim.mjs <label> <domain> [--send]` builds the proof,
+  simulates the claim and sends it.
+- Domains without DNSSEC get a manual `assign` from the Safe after a review (contact@asinames.xyz).
+- Unclaimed names expire at sunrise end and return to the market through the grace period and the
+  premium.
+- **Why we run our own DNSSEC oracle:** since the October 2026 root KSK rollover, the root DNSKEY set
+  is signed only by **KSK-2024 (38696)**. ENS's mainnet `DNSSECImpl` (`0x0fc3…30C5`) trusts only
+  19036 and 20326, can't be updated, and now rejects every proof. Our DNSSECImpl trusts 20326 and
+  38696 (digests from IANA `root-anchors.xml`) and reuses ENS's stateless algorithm contracts. The
+  fork test `test/DNSSECFork.t.sol` checks live proofs against ours and confirms ENS's oracle rejects
+  them. `@ensdomains/dnsprovejs` 0.5.1 has the same stale anchors, and its DoH GET transport fails
+  against Cloudflare. `tools/dnssec.mjs` fixes both.
+- **First live claim:** `x402fi.asi`, from x402fi.dev (P-256), in tx
+  [`0x6bad6471…7fa733`](https://etherscan.io/tx/0x6bad647136c142e58b93d0af0166e96b694413ffeae45b58a859a7d6617fa733).
+
+---
+
+## Reserved names
+
+The Safe holds 27 names until 2028-01-27. All of them are wrapped and use the PublicResolver.
+
+- **Project names:** `names` (the IPFS mirror of the website), `asinames`, `asidomains`.
+- **Look-alikes of other naming systems and infrastructure,** so that nobody can create
+  `vitalik.eth.asi`-style impersonations: `eth`, `base`, `com`, `net`, `org`, `io`, `xyz`, `dev`,
+  `ai`, `app`, `sol`, `btc`, `ens`, `box`, `www`, `mcp`, `api`, `rpc`, `wallet`, `pay`, `safe`,
+  `admin`, `support`, `official`.
+
+---
+
+## SDK, MCP server and web app
+
+| Package | Path | Notes |
+|---|---|---|
+| `@asi-names/sdk` | [`sdk/`](sdk) | viem-based. Reads go through the UniversalResolver (reverts return `null`, RPC errors throw). Wallet-agnostic transaction builders. `registerName()` times the commit wait with block time and checks every receipt. Before the commit, it checks that the owner can receive ERC-1155 tokens. |
+| `@asi-names/mcp` | [`mcp/`](mcp) | 10 tools: `check_name`, `prepare_registration`, `prepare_register_complete`, `prepare_renew`, `prepare_set_records`, `prepare_set_primary_name`, `resolve`, `reverse_lookup`, `list_names`, `send_transaction`. It holds no keys. Every step carries a complete `transaction` for PayBox and similar signers, and `send_transaction` only relays `.asi` transactions. It runs as a Cloudflare Worker (`asi-mcp`, using Alchemy as its RPC) and over stdio. |
+| Web app | [`web/`](web) | Next.js 16 static export, Reown AppKit and wagmi. Served by Cloudflare (`asinames-web`) at asinames.xyz and pinned to IPFS for `names.asi`. Pages: register, name profile and management (records, primary name, renew, wrap), my names, developers, privacy, terms, disclaimer. |
+| Redirect | [`redirect/`](redirect) | Worker `asidomains-redirect`: asidomains.xyz and www → asinames.xyz (301, path kept). |
+| Tools | [`tools/`](tools) | `claim.mjs` / `proof.mjs` / `dnssec.mjs` (DNSSEC claims) and `verify-onchain.sh` (role and wiring audit). |
+
+---
+
+## Repository layout
+
+```
+contracts/
+  asi/                 new .asi contracts (controller, oracle, DNS claim, wrapped registrar, metadata)
+  ens/                 ENS v1.7.0 fork (MIT, LICENSE.txt), NameWrapper retargeted to .asi
+script/
+  ASIDeploy.sol        shared wiring: _deployCore (phase 1) + _finishASI (phase 2) + hand-off to the Safe
+  ASIMainnetConfig.sol mainnet parameters (prices, feed, tokens, anchors, reserve list)
+  DeployASI.s.sol      full deploy (non-mainnet / redeploy)
+  FinishASI.s.sol      mainnet phase 2, with onchain pre-checks of the mined phase 1
+test/
+  ASI.t.sol            system tests through the real deploy wiring
+  Metadata.t.sol       card JSON/SVG, sizing, escaping
+  DNSSECFork.t.sol     live DNSSEC proofs vs ours / ENS's oracle (fork)
+  WrappedFork.t.sol    live register + wrap + renew against mainnet state (fork)
+deployments/           mainnet.json + Safe Transaction Builder batches 01-03
+reserve/               trademark reserve list (161) + DNSSEC status
+sdk/  mcp/  web/  redirect/  tools/
+```
+
+---
+
+## Develop and test
 
 ```sh
 npm install --ignore-scripts
 forge install foundry-rs/forge-std --no-git
-forge test
+forge test                                   # 48 tests: system, wrapped registrar, metadata
+
+# fork tests against live mainnet
+FORK_URL=$MAINNET_RPC forge test --match-contract WrappedFork
+node tools/proof.mjs TXT paypal.com test/fixtures/paypal.json   # refresh proofs first (RRSIGs expire)
+node tools/proof.mjs TXT bankofamerica.com test/fixtures/bofa.json
+FORK_URL=$MAINNET_RPC forge test --match-contract DNSSECFork --evm-version osaka   # P-256 precompile
+
+# SDK (unit + live reads + anvil fork e2e)
+cd sdk && npm test && LIVE=1 npx vitest run test/live.test.ts && FORK=1 npx vitest run test/fork.test.ts
+# MCP (MCP-client e2e on an anvil fork)
+cd mcp && FORK=1 npx vitest run test/e2e.fork.test.ts
+# Web
+cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 ```
 
-## Deploy
+- `foundry.toml` builds everything at **1200 optimizer runs**, which is what is deployed.
+  NameWrapper is over 24 KB at higher settings. To verify on Etherscan, pass
+  `--compiler-version 0.8.26 --num-of-optimizations 1200 --evm-version cancun`.
+- Fork tests must not use anvil's public default accounts. On mainnet they carry EIP-7702 sweeper
+  delegations that reject ERC-1155 transfers.
 
-```sh
-# dry run against a mainnet fork
-SUNRISE_END=<unix> forge script script/DeployASI.s.sol --fork-url $RPC --sender <deployer>
-# real
-SUNRISE_END=<unix> LOCK_TLD=true forge script script/DeployASI.s.sol --rpc-url $RPC --account <keystore> --broadcast --verify
-```
+---
 
-`LOCK_TLD=true` locks `.asi` to the BaseRegistrar permanently, so even the Safe can never reassign it. This cannot be undone.
+## Deployment history
 
-## Making a name resolve everywhere
+| Date | What | Reference |
+|---|---|---|
+| 2026-11-28 | Phase 1: 19 transactions (registry, root, reverse, registrar, wrapper, oracle, controller) | `broadcast/DeployASI.s.sol/1/` |
+| 2026-11-28 | Deploy stopped before `ASIDNSClaim`, because the ENS DNSSEC oracle can't verify since the KSK rollover | see [Trademark sunrise](#trademark-sunrise-dnssec-claims) |
+| 2026-11-28 | Phase 2: 37 transactions (resolver, UniversalResolver, our DNSSECImpl, ASIDNSClaim, 161 reservations, hand-off to the Safe, TLD lock) | `script/FinishASI.s.sol`, `broadcast/FinishASI.s.sol/1/` |
+| 2026-11-28 | All contracts verified on Etherscan; `tools/verify-onchain.sh` all OK | — |
+| 2026-11-28 | First DNSSEC claim: `x402fi.asi` | tx `0x6bad6471…` |
+| 2026-11-28 | ASIMetadataService and ASIWrappedRegistrar deployed | — |
+| 2026-11-28 | Safe batch 01: `setMetadataService` + wrapped registrar as NameWrapper controller | [`deployments/safe-batch-01-…`](deployments/safe-batch-01-card-art-and-wrapped-registrar.json) |
+| 2026-11-28 | Safe batch 02: reserve and assign 27 project and look-alike names to the Safe | [`deployments/safe-batch-02-…`](deployments/safe-batch-02-reserve-infra-labels.json) |
+| 2026-11-29 | Safe batch 03: wrap the Safe's 27 names and set the PublicResolver | [`deployments/safe-batch-03-…`](deployments/safe-batch-03-wrap-safe-names.json) |
+| 2026-11-29 | Web app live at asinames.xyz; pinned to IPFS as `bafybeibmqne4cuyxusgjbf2ilihkcgaf3gxpmjpcsloofowrp5ogs5vtfi` | `web/` |
+| 2026-11-29 | Safe batch 04: `names.asi` contenthash → the IPFS mirror | [`deployments/safe-batch-04-…`](deployments/safe-batch-04-names-asi-contenthash.json) |
 
-Register with resolver = `PublicResolver` and include
-`setAddr(node, 0x80000000, <address>)` in `data`. Every EVM chain then resolves the name to that address.
-To override one chain, set `setAddr(node, 0x80000000 | chainId, <address>)`.
-To make the name the primary name on every chain, set `reverseRecord = 2`.
+Every Safe batch was simulated as the Safe on a mainnet fork before signing.
+
+---
+
+## Security notes
+
+- **Audits.** The ENS v1.7.0 code is audited upstream. The `.asi` contracts in `contracts/asi/` and
+  the NameWrapper retargeting are tested (unit, fork and live), but **not independently audited**.
+- **Commit/reveal.** The wrapped registrar's secret is `keccak256(abi.encode(wrappedOwner, userSecret))`.
+  This blocks the redirect attack, which was checked by a mutation test.
+- **Oracle.** A stale ETH/USD feed (more than 3 h old) pauses ETH-priced registration. Stablecoin
+  payments continue to work.
+- **Relay.** The MCP's `send_transaction` only relays transactions to `.asi` contracts, plus
+  USDC/USDT approvals whose spender is the wrapped registrar.
+- **Reporting.** Send vulnerabilities to contact@asinames.xyz.
+
+---
+
+## License
+
+MIT. `contracts/ens/` is derived from ENS (`ensdomains/ens-contracts`, MIT, © True Names Ltd); see
+`contracts/ens/LICENSE.txt`.
