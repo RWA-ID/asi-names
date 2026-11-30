@@ -19,7 +19,7 @@
   "ASIDNSClaim": "0xe78eC9D71AB25A62821Ae2f6473f4F628ED3afC0",
   "sunriseEnd": 1801093247,
   "tldLocked": true,
-  "reserved": 161,
+  "reserved": 268,
   "StaticMetadataService": "0xe5bbEb3bEF9a849D24A644421ace49ca440505Af",
   "compiler": {
     "solc": "0.8.26",
@@ -48,6 +48,12 @@
       "file": "deployments/safe-batch-04-names-asi-contenthash.json",
       "status": "executed 2026-11-29 (verified: names.asi -> ipfs://bafybeibmq\u2026vtfi via SDK and MCP)",
       "what": "names.asi contenthash -> ipfs://bafybeibmq\u2026vtfi (fork-simulated OK, 106k gas, resolves back via SDK)"
+    },
+    {
+      "file": "deployments/safe-batch-06-reserve-web3-brands.json",
+      "what": "reserve 107 web3 + payments brand labels",
+      "executed": "2026-11-30",
+      "verified": true
     }
   ],
   "mcp": {
