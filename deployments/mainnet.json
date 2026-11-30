@@ -54,6 +54,12 @@
       "what": "reserve 107 web3 + payments brand labels",
       "executed": "2026-11-30",
       "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-07-reserve-x-spacex-grok.json",
+      "what": "reserve x (x.com), spacex (spacex.com), grok (grok.com)",
+      "executed": "2026-11-30",
+      "verified": true
     }
   ],
   "mcp": {
