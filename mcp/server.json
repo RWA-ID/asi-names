@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "xyz.asinames/asi-names",
+  "title": ".asi names",
+  "description": "Check, register, renew and resolve .asi names on Ethereum mainnet. Returns transactions to sign.",
+  "websiteUrl": "https://asinames.xyz",
+  "repository": {
+    "url": "https://github.com/RWA-ID/asi-names",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "version": "0.1.1",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.asinames.xyz/mcp"
+    }
+  ]
+}
