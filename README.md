@@ -314,7 +314,7 @@ test/
   DNSSECFork.t.sol     live DNSSEC proofs vs ours / ENS's oracle (fork)
   WrappedFork.t.sol    live register + wrap + renew against mainnet state (fork)
 deployments/           mainnet.json + Safe Transaction Builder batches 01-03
-reserve/               trademark reserve list (268) + DNSSEC status
+reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 268), web3-batch06.csv
 sdk/  mcp/  web/  redirect/  tools/
 ```
 
