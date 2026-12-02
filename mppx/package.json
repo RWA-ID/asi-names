@@ -1,0 +1,54 @@
+{
+  "name": "@asi-names/mppx",
+  "version": "0.1.0",
+  "description": ".asi name identity for mppx (Machine Payments Protocol): an agent signs requests and pays as its .asi name.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/unit.test.mjs",
+    "test:live": "npm run build && node --test test/live.test.mjs",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@asi-names/payee": "^0.1.0"
+  },
+  "peerDependencies": {
+    "mppx": ">=0.22.4 <0.23.0",
+    "viem": "^2.57.19"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "mppx": "0.22.4",
+    "typescript": "^5.5.0",
+    "viem": "^2.57.19"
+  },
+  "keywords": [
+    "asi",
+    "mpp",
+    "mppx",
+    "tempo",
+    "identity",
+    "ai-agents",
+    "payments"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RWA-ID/asi-names",
+    "directory": "mppx"
+  }
+}

@@ -11,5 +11,7 @@ sdk/dist/
 sdk/node_modules/
 payee/dist/
 payee/node_modules/
+mppx/dist/
+mppx/node_modules/
 .dev.vars
 **/.dev.vars
