@@ -295,6 +295,7 @@ The Safe holds 27 names until 2028-01-27. All of them are wrapped and use the Pu
 | Package | Path | Notes |
 |---|---|---|
 | `@asi-names/sdk` | [`sdk/`](sdk) | viem-based. Reads go through the UniversalResolver (reverts return `null`, RPC errors throw). Wallet-agnostic transaction builders. `registerName()` times the commit wait with block time and checks every receipt. Before the commit, it checks that the owner can receive ERC-1155 tokens. |
+| `@asi-names/payee` | [`payee/`](payee) | Verifies the x402 [`payee-name`](https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md) extension for `.asi` names: a seller names its `.asi` name in its 402, and the client checks the name lists the origin it contacted and the `payTo`. A thin `.asi` layer over `@x402identity/payee`. |
 | `@asi-names/mcp` | [`mcp/`](mcp) | 10 tools: `check_name`, `prepare_registration`, `prepare_register_complete`, `prepare_renew`, `prepare_set_records`, `prepare_set_primary_name`, `resolve`, `reverse_lookup`, `list_names`, `send_transaction`. It holds no keys. Every step carries a complete `transaction` for PayBox and similar signers, and `send_transaction` only relays `.asi` transactions. It runs as a Cloudflare Worker (`asi-mcp`, using Alchemy as its RPC) and over stdio. |
 | Web app | [`web/`](web) | Next.js 16 static export, Reown AppKit and wagmi. Served by Cloudflare (`asinames-web`) at asinames.xyz and pinned to IPFS for `names.asi`. Pages: register, name profile and management (records, primary name, renew, wrap), my names, developers, privacy, terms, disclaimer. |
 | Redirect | [`redirect/`](redirect) | Worker `asidomains-redirect`: asidomains.xyz and www → asinames.xyz (301, path kept). |
@@ -320,7 +321,7 @@ test/
   WrappedFork.t.sol    live register + wrap + renew against mainnet state (fork)
 deployments/           mainnet.json + Safe Transaction Builder batches 01-03
 reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 282), web3-batch06.csv
-sdk/  mcp/  web/  redirect/  tools/
+sdk/  mcp/  payee/  web/  redirect/  tools/
 ```
 
 ---

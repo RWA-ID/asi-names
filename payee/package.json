@@ -1,0 +1,51 @@
+{
+  "name": "@asi-names/payee",
+  "version": "0.1.0",
+  "description": "Verify the x402 payee-name extension for .asi names: a .asi name binds the origin and payTo of a 402 challenge.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/unit.test.mjs",
+    "test:live": "npm run build && node --test test/live.test.mjs",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@x402identity/payee": "^0.4.1"
+  },
+  "peerDependencies": {
+    "viem": "^2.35.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "typescript": "^5.5.0",
+    "viem": "^2.35.0"
+  },
+  "keywords": [
+    "asi",
+    "x402",
+    "payee",
+    "ens",
+    "ai-agents",
+    "payments"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RWA-ID/asi-names",
+    "directory": "payee"
+  }
+}
