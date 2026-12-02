@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { Ring, XLogo } from "./Logo";
+import { GitHubLogo, OpenSeaLogo, Ring, XLogo } from "./Logo";
 import { Chevron } from "./Polish";
 import { CopyField, Faq } from "./HomeClient";
 import { FAQ } from "./content";
@@ -48,7 +48,7 @@ const LEARN: { id: string; t: string; body: ReactNode }[] = [
   },
   {
     id: "card", t: "Onchain art",
-    body: <>Every name is an ERC-1155 with a card generated onchain from the name itself: no server, no IPFS pin. <a href={SITE.opensea} {...ext} className="text-accent">View on OpenSea ↗</a></>,
+    body: <>Every name is an ERC-1155 with a card generated onchain from the name itself: no server, no IPFS pin. <a href={SITE.opensea} {...ext} className="inline-flex items-center gap-[6px] text-accent"><OpenSeaLogo size={15} /> View on OpenSea</a></>,
   },
   {
     id: "sunrise", t: "Trademark sunrise · until Jan 27, 2027",
@@ -129,8 +129,8 @@ export function MobileMenu({ onClose, wallet }: { onClose: () => void; wallet: {
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
         <a href={SITE.xUrl} {...ext} className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 px-3 py-2 text-[14px]"><XLogo /> @{SITE.x}</a>
-        <a href={SITE.opensea} {...ext} className="inline-flex items-center rounded-[6px] border border-white/20 px-3 py-2 text-[14px]">OpenSea ↗</a>
-        <a href={SITE.github} {...ext} className="inline-flex items-center rounded-[6px] border border-white/20 px-3 py-2 text-[14px]">GitHub ↗</a>
+        <a href={SITE.opensea} {...ext} className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 px-3 py-2 text-[14px]"><OpenSeaLogo /> OpenSea</a>
+        <a href={SITE.github} {...ext} className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 px-3 py-2 text-[14px]"><GitHubLogo /> GitHub</a>
       </div>
       <p className="mono mt-6 text-[11px] leading-[1.6] tracking-[.04em] text-faint">Not affiliated with ICANN, ENS Labs or the ENS DAO. .asi is a naming system on Ethereum, not an ICANN top-level domain.</p>
     </div>

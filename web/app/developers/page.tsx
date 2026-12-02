@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PageShell } from "@/components/PageShell";
 import { Arrow, Chip, CodePanel, Kicker } from "@/components/Polish";
 import { CopyButton, NodeRail } from "./DevClient";
+import { GitHubLogo } from "@/components/Logo";
 
 const SDK_VERSION = "0.1.3";
 const MCP_VERSION = "0.1.2";
@@ -124,8 +125,8 @@ export default function Page() {
               <Chip variant="ok">ALL VERIFIED ON ETHERSCAN</Chip>
               <a href={`https://app.safe.global/home?safe=eth:${SAFE}`} target="_blank" rel="noopener noreferrer"><Chip>OWNER · 2-OF-3 SAFE {SAFE.slice(0, 6)}…{SAFE.slice(-4)}</Chip></a>
               <Chip>.ASI LOCKED IN ROOT</Chip>
-              <a href={SITE.github} target="_blank" rel="noopener noreferrer"><Chip>SOURCE ON GITHUB ↗</Chip></a>
-              <a href={`${SITE.github}/security/policy`} target="_blank" rel="noopener noreferrer"><Chip>SECURITY POLICY ↗</Chip></a>
+              <a href={SITE.github} target="_blank" rel="noopener noreferrer"><Chip><span className="flex items-center gap-2"><GitHubLogo size={14} /> SOURCE ON GITHUB</span></Chip></a>
+              <a href={`${SITE.github}/security/policy`} target="_blank" rel="noopener noreferrer"><Chip><span className="flex items-center gap-2"><GitHubLogo size={14} /> SECURITY POLICY</span></Chip></a>
             </div>
             <ul className="rounded-[6px] border border-white/10 px-[22px]" style={{ background: "rgba(4,6,46,.55)" }}>
               {CONTRACTS.map(([n, a, d], i) => (

@@ -4,7 +4,7 @@ import { Hero } from "@/components/Hero";
 import { Footer } from "@/components/Footer";
 import { NameCard } from "@/components/NameCard";
 import { SearchPanel } from "@/components/SearchPanel";
-import { Ring } from "@/components/Logo";
+import { OpenSeaLogo, Ring } from "@/components/Logo";
 import { Arrow, ChevronSquare, CalloutNode, CodePanel, Kicker, NeonTrails, Sec, TITLE, TRAIL } from "@/components/Polish";
 import { CopyField, Faq } from "@/components/HomeClient";
 import { SITE } from "@/lib/site";
@@ -238,7 +238,7 @@ export default function Home() {
               <p className="max-w-[540px] text-[19px] leading-[1.5] text-muted min-[720px]:text-[20px]">The card is generated onchain from the name itself: no server, no IPFS pin. Wrapped names show it on OpenSea and in wallets as an ERC-1155 token.</p>
               <div className="flex flex-wrap gap-[10px]">
                 <Link href="/register/" className="btn-accent flex h-[60px] w-[260px] justify-between px-[14px] py-3 text-[16px]"><span>Register a name</span><span className="self-end"><Arrow color="#04062e" /></span></Link>
-                <a href={SITE.opensea} {...ext} className="btn-ghost flex h-[60px] items-center px-[22px] text-[16px]">View on OpenSea ↗</a>
+                <a href={SITE.opensea} {...ext} className="btn-ghost flex h-[60px] items-center gap-[10px] px-[22px] text-[16px]"><OpenSeaLogo size={20} /> View on OpenSea</a>
               </div>
             </div>
           </div>

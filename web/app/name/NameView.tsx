@@ -10,6 +10,7 @@ import { asi, C, resolverStep, shortAddr } from "@/lib/asi";
 import { useSteps } from "@/lib/tx";
 import { Steps } from "@/components/Steps";
 import { NameCard } from "@/components/NameCard";
+import { OpenSeaLogo } from "@/components/Logo";
 import { normalizeAsiName } from "@asi-names/sdk";
 import { Arrow, Chevron, Chip, CtaButton, Seg, fmtLong } from "@/components/Polish";
 
@@ -108,7 +109,7 @@ export function NameView() {
       <aside className="order-2 flex flex-col gap-3 min-[1100px]:order-1">
         <NameCard name={name} className="w-full max-w-[400px] shadow-[0_40px_100px_rgba(0,0,0,.5)]" />
         {info?.wrapped && (
-          <a className="btn-ghost flex h-[60px] max-w-[400px] items-center justify-between px-4 text-[16px]" target="_blank" rel="noopener noreferrer" href={`https://opensea.io/assets/ethereum/${C.nameWrapper}/${tokenId}`}>View on OpenSea<Arrow /></a>
+          <a className="btn-ghost flex h-[60px] max-w-[400px] items-center gap-[10px] px-4 text-[16px]" target="_blank" rel="noopener noreferrer" href={`https://opensea.io/assets/ethereum/${C.nameWrapper}/${tokenId}`}><OpenSeaLogo size={20} /> View on OpenSea</a>
         )}
         {info && !info.wrapped && info.owner && !info.reserved && sld && (
           <div className="glass max-w-[400px] p-5 text-[15px] leading-relaxed text-muted">

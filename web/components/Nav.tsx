@@ -69,13 +69,13 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
   const walletLabel = status === "connected" && address ? (primary ?? shortAddr(address)) : status === "reconnecting" || status === "connecting" ? "Reconnecting…" : "Connect wallet";
 
   return (
-    <header className={`z-30 flex flex-wrap items-start gap-[10px] p-4 md:p-5 ${overlay ? "relative min-[720px]:absolute min-[720px]:left-0 min-[720px]:top-0 min-[720px]:max-w-[calc(100%-560px)] min-[1100px]:max-w-[60%]" : "relative"}`}>
-      <div ref={menuRef} className="relative max-[719px]:w-full">
+    <header className={`z-30 flex flex-wrap items-start gap-[10px] p-4 max-[719px]:flex-nowrap md:p-5 ${overlay ? "relative min-[720px]:absolute min-[720px]:left-0 min-[720px]:top-0 min-[720px]:max-w-[calc(100%-560px)] min-[1100px]:max-w-[60%]" : "relative"}`}>
+      <div ref={menuRef} className="relative max-[719px]:min-w-0 max-[719px]:flex-1">
         <div className="flex h-[60px] items-stretch rounded-[6px]" style={{ background: "var(--color-pill)" }}>
-          <Link href="/" className="flex items-center gap-3 max-[719px]:flex-1 border-r border-white/12 px-6 text-[20px] font-medium tracking-[.02em] md:text-[22px]">
-            <Ring /> ASI NAMES
+          <Link href="/" className="flex min-w-0 items-center gap-3 whitespace-nowrap border-r border-white/12 px-6 text-[20px] font-medium tracking-[.02em] max-[719px]:flex-1 max-[719px]:gap-[10px] max-[719px]:px-4 max-[719px]:text-[18px] md:text-[22px]">
+            <Ring /> <span className="truncate">ASI NAMES</span>
           </Link>
-          <button aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="flex w-[72px] flex-col items-center justify-center gap-[6px] md:w-[96px]">
+          <button aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="flex w-[72px] shrink-0 flex-col items-center justify-center gap-[6px] max-[719px]:w-[60px] md:w-[96px]">
             <span className="block h-[1.5px] w-[34px] bg-white transition-transform" style={{ transform: menu ? "translateY(3.75px) rotate(45deg)" : "" }} />
             <span className="block h-[1.5px] w-[34px] bg-white transition-transform" style={{ transform: menu ? "translateY(-3.75px) rotate(-45deg)" : "" }} />
           </button>
@@ -109,6 +109,13 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
           </div>
         )}
       </div>
+
+      {/* Mobile: the wallet stays in the bar instead of hiding in the menu. */}
+      <button onClick={() => open()} title={address} aria-label={status === "connected" && address ? `Wallet: ${walletLabel}` : "Connect wallet"}
+        className="btn-ghost mono flex h-[60px] max-w-[32vw] shrink-0 items-center gap-2 px-4 text-[13px] tracking-[.04em] text-white min-[720px]:hidden">
+        {status === "connected" && address && <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#9dffc8]" />}
+        <span className="truncate">{status === "connected" && address ? walletLabel : status === "reconnecting" || status === "connecting" ? "…" : "Connect"}</span>
+      </button>
 
       <button onClick={() => open()} title={address} className="btn-ghost mono flex h-[60px] max-w-[260px] max-[719px]:hidden items-center gap-[10px] px-5 text-[13px] tracking-[.06em] text-muted hover:text-white">
         {status === "connected" && address && <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#9dffc8]" />}
