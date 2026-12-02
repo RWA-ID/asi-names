@@ -3,8 +3,8 @@ import { PageShell } from "@/components/PageShell";
 import { Arrow, Chip, CodePanel, Kicker } from "@/components/Polish";
 import { CopyButton, NodeRail } from "./DevClient";
 
-const SDK_VERSION = "0.1.1";
-const MCP_VERSION = "0.1.0";
+const SDK_VERSION = "0.1.3";
+const MCP_VERSION = "0.1.2";
 import { ASI_CONTRACTS } from "@asi-names/sdk";
 import { SITE } from "@/lib/site";
 
@@ -35,6 +35,8 @@ const TOOLS: [string, string, "READ" | "WRITE" | "RELAY"][] = [
   ["resolve", "Addresses per chain, untrusted text records, owner, expiry.", "READ"],
   ["reverse_lookup", "Verified primary name of an address on a chain.", "READ"],
   ["list_names", "Names a wallet holds, owners checked onchain.", "READ"],
+  ["prepare_wrap", "Wraps an unwrapped name so its card shows on OpenSea.", "WRITE"],
+  ["verify_agent", "ENSIP-25: does the name attest this ERC-8004 agent?", "READ"],
   ["send_transaction", "Broadcasts a signed step to .asi contracts only.", "RELAY"],
 ];
 
@@ -90,6 +92,21 @@ export default function Page() {
                 </div>
               ))}
             </div>
+          </section>
+
+          <section id="agents" className="flex scroll-mt-24 flex-col gap-[22px]">
+            <H meta="ENSIP-25 (draft) · ERC-8004">AI agents · <span className="text-accent">registry link</span></H>
+            <p className={P}>A .asi name can attest that it is a given agent in an onchain agent registry such as ERC-8004. The attestation is one text record, <span className="mono text-white">agent-registration[&lt;registry&gt;][&lt;agentId&gt;]</span>, with the registry written as an ERC-7930 interoperable address. Any non-empty value counts (<span className="mono text-white">&quot;1&quot;</span> is recommended). It needs no contract changes: the PublicResolver stores it like any other text. Over MCP, set it with <span className="mono text-white">prepare_set_records</span> (<span className="mono text-white">agent_registrations</span>) and check it with <span className="mono text-white">verify_agent</span>.</p>
+            <CodePanel file="@asi-names/sdk ≥ 0.1.3" context="ENSIP-25">
+              <span className="k">import</span> {"{ agentRegistrationKey, agentRegistrationTexts }"} <span className="k">from</span> <span className="s">&quot;@asi-names/sdk&quot;</span>;{"\n\n"}
+              <span className="f">agentRegistrationKey</span>({"{ agentId: "}<span className="n">167</span>{" });  "}<span className="c">{"// ERC-8004 identity registry on Ethereum by default"}</span>{"\n"}
+              <span className="c">{"// \"agent-registration[0x000100000101148004a169fb4a3325136eb29fa0ceb6d2e539a432][167]\""}</span>{"\n\n"}
+              <span className="c">{"// attest (value \"1\"), or withdraw with remove: true"}</span>{"\n"}
+              asi.<span className="f">prepareSetRecords</span>(<span className="s">&quot;myagent.asi&quot;</span>, {"{ texts: "}<span className="f">agentRegistrationTexts</span>({"[{ agentId: "}<span className="n">167</span>{" }]) });"}{"\n\n"}
+              <span className="k">await</span> asi.<span className="f">verifyAgentRegistration</span>(<span className="s">&quot;myagent.asi&quot;</span>, {"{ agentId: "}<span className="n">167</span>{" });"}{"\n"}
+              <span className="c">{"// { verified: true, value: \"1\", owner: \"0x…\", … }"}</span>
+            </CodePanel>
+            <p className={P}>This checks the name&rsquo;s side only: take the agent id and the claimed name from the registry entry itself. The record is not cleared when a name changes hands, so the current <span className="mono text-white">owner</span> is returned for you to check. ENS-only tools such as 8004scan don&rsquo;t resolve .asi yet, so they won&rsquo;t see the record. The spec is a draft and may change.</p>
           </section>
 
           <section id="resolve" className="flex scroll-mt-24 flex-col gap-[22px]">

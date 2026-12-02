@@ -1,9 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { getAddress } from "viem";
 import { labelLength } from "@asi-names/sdk";
 import { asi, C, parseInput, tierPrice } from "@/lib/asi";
+import { RegisterSheet } from "./RegisterSheet";
 
 type Status = { text: string; tone: "idle" | "ok" | "warn" | "bad" };
 const IDLE: Status = { text: "4+ characters from $3/yr · pay in ETH, USDC or USDT", tone: "idle" };
@@ -43,20 +45,25 @@ export function useNameStatus(input: string) {
 
 const DOT = { idle: "#aab3ff", ok: "#9dffc8", warn: "#ffd27a", bad: "#ff9a8a" } as const;
 
-export function SearchPanel({ className = "", compact = false, dot = false }: { className?: string; compact?: boolean; dot?: boolean }) {
+/** `sheetOnMobile`: below 720px, Search opens the registration pop-up instead of /register/. */
+export function SearchPanel({ className = "", compact = false, dot = false, sheetOnMobile = false }: { className?: string; compact?: boolean; dot?: boolean; sheetOnMobile?: boolean }) {
   const [q, setQ] = useState("");
+  const [sheet, setSheet] = useState<string | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
   const status = useNameStatus(q);
   const router = useRouter();
   const go = () => {
     const p = parseInput(q);
     if ("error" in p) return;
+    if (sheetOnMobile && window.matchMedia("(max-width: 719px)").matches) { (document.activeElement as HTMLElement | null)?.blur(); setSheet(p.label); return; }
     router.push(`/register/?name=${encodeURIComponent(p.label)}`);
   };
   const tone = { idle: "text-muted", ok: "text-[#9dffc8]", warn: "text-[#ffd27a]", bad: "text-[#ff9a8a]" }[status.tone];
   return (
-    <div className={`glass flex flex-col gap-[22px] p-6 md:p-[30px] ${className}`}>
+    <div className={`glass flex flex-col gap-[22px] p-6 md:p-[30px] ${sheetOnMobile ? "max-[719px]:gap-4 max-[719px]:p-4" : ""} ${className}`}>
+      {sheet && createPortal(<RegisterSheet label={sheet} onClose={closeSheet} />, document.body)}
       {!compact && (
-        <p className="text-[19px] leading-[1.38] md:text-[23px]">
+        <p className={`${sheetOnMobile ? "max-[719px]:hidden " : ""}text-[19px] leading-[1.38] md:text-[23px]`}>
           One .asi name resolves to your wallet on every EVM chain, straight from Ethereum mainnet. Register in ETH, USDC or USDT.
         </p>
       )}

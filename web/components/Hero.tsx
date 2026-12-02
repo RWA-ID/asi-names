@@ -22,7 +22,7 @@ function Callout({ label, href }: { label: string[]; href: string }) {
 /** Direction 1b "Neon". 1440x900 absolute layout on desktop; stacks below 720px. */
 export function Hero() {
   return (
-    <section className="relative overflow-hidden min-[720px]:h-[clamp(760px,100svh,1000px)]">
+    <section className="relative overflow-hidden max-[719px]:min-h-[calc(100svh-92px)] min-[720px]:h-[clamp(760px,100svh,1000px)]">
       {/* Brain: left 20 / top 110 / 960x760 on desktop; behind the headline at 60% between 720 and 1100 */}
       <div className="pointer-events-none absolute z-0 hidden min-[720px]:block min-[720px]:max-[1099px]:right-0 min-[720px]:max-[1099px]:top-[60px] min-[720px]:max-[1099px]:h-[640px] min-[720px]:max-[1099px]:w-[800px] min-[720px]:max-[1099px]:opacity-60 min-[1100px]:left-[20px] min-[1100px]:top-[110px] min-[1100px]:h-[760px] min-[1100px]:w-[960px]">
         <Brain />
@@ -39,11 +39,11 @@ export function Hero() {
         <span className="text-accent">Onchain</span><br />names for<br />AI agents
       </h1>
 
-      {/* Mobile brain: aspect-square block */}
-      <div className="relative z-0 mx-auto aspect-square w-full max-w-[520px] min-[720px]:hidden"><Brain /></div>
+      {/* Mobile: the brain sits behind the headline and search, which stay in the first screen */}
+      <div className="pointer-events-none absolute left-1/2 top-[70px] z-0 aspect-square w-[min(135vw,640px)] -translate-x-1/2 opacity-70 min-[720px]:hidden"><Brain /></div>
 
-      <div className="relative z-20 px-4 pb-5 min-[720px]:absolute min-[720px]:bottom-[20px] min-[720px]:left-[20px] min-[720px]:w-[620px] min-[720px]:p-0">
-        <SearchPanel />
+      <div className="relative z-20 px-4 pb-5 max-[719px]:mt-7 min-[720px]:absolute min-[720px]:bottom-[20px] min-[720px]:left-[20px] min-[720px]:w-[620px] min-[720px]:p-0">
+        <SearchPanel sheetOnMobile />
       </div>
 
       <div className="mono absolute bottom-[28px] right-[28px] z-10 hidden text-[13px] tracking-[.08em] text-faint min-[720px]:block">

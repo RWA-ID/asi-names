@@ -158,10 +158,10 @@ export function NameView() {
                 const on = (a.key === "primary" && isPrimary) || tab === a.key;
                 return (
                   <button key={a.key} type="button" disabled={locked || busy} onClick={() => act(a.key)} aria-pressed={on}
-                    className={`glass group flex h-[132px] flex-col justify-between p-[22px] text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? "outline outline-1 outline-[rgba(255,106,61,.5)]" : "hover:bg-[rgba(50,62,170,.5)]"}`}>
+                    className={`glass group flex h-[132px] flex-col justify-between p-[22px] text-left transition-[background-color,translate,outline-color] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${on ? "outline outline-1 outline-[rgba(255,106,61,.5)]" : "enabled:hover:-translate-y-[2px] enabled:hover:bg-[rgba(50,62,170,.5)] enabled:hover:outline enabled:hover:outline-1 enabled:hover:outline-white/30"}`}>
                     <span className="flex items-start justify-between gap-3">
                       <span className="text-[22px]">{a.t}</span>
-                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] ${on ? "bg-accent" : "bg-white/8"}`}>
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] transition-colors ${on ? "bg-accent" : "bg-white/8 group-enabled:group-hover:bg-white/20"}`}>
                         {a.key === "primary" && isPrimary ? <svg width="12" height="9" viewBox="0 0 12 9" aria-hidden><path d="M1 4.5l3.5 3.5L11 1" stroke="#04062e" strokeWidth="1.6" fill="none" /></svg>
                           : tab === a.key ? <Chevron up color="#04062e" /> : <Arrow />}
                       </span>

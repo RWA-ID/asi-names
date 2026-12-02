@@ -30,13 +30,21 @@ body {
 a { color: inherit; }
 :focus-visible { outline: 2px solid #ff6a3d; outline-offset: 2px; }
 
-.glass { background: var(--color-panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 6px; }
+/* In the components layer so Tailwind utilities (hover:bg-…) can override it; unlayered CSS beats every layer. */
+@layer components {
+  .glass { background: var(--color-panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 6px; }
+}
 .field { background: var(--color-field); border: 1px solid rgba(255,255,255,.18); border-radius: 6px; }
 .btn-accent { background: #ff6a3d; color: #04062e; border-radius: 6px; font-weight: 500; }
 .btn-accent:hover { background: #ff7f58; }
 .btn-white { background: #fff; color: #070b55; border-radius: 4px; font-weight: 500; }
 .btn-ghost { border: 1px solid rgba(255,255,255,.28); border-radius: 6px; }
 .btn-ghost:hover { border-color: #fff; }
+.btn-white:hover { background: #dfe3ff; }
+/* Tailwind v4 resets buttons to cursor: default; every clickable control gets the hand cursor back. */
+button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, select, label:has(> input[type="checkbox"]), input[type="checkbox"] { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:where(a, button, [role="button"]):focus-visible { outline: 2px solid #ff6a3d; outline-offset: 2px; }
 .mono { font-family: var(--font-mono); }
 /* CodePanel syntax colors */
 .code .k { color: #ff6a3d; } .code .s { color: #ffb59a; } .code .f { color: #fff; }

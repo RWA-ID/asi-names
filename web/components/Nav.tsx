@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAppKit, useAppKitAccount } from "@reown/appkit/react";
 import { Ring } from "./Logo";
+import { MobileMenu } from "./MobileMenu";
 import { asi, publicClient, shortAddr } from "@/lib/asi";
 
 /** The wallet's .asi primary name if set, else its ENS primary name (both verified forward + reverse). */
@@ -40,7 +42,7 @@ function useClickAway(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const on = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };
+    const on = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.("[data-mobile-menu]")) close(); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     document.addEventListener("mousedown", on); document.addEventListener("keydown", key);
     return () => { document.removeEventListener("mousedown", on); document.removeEventListener("keydown", key); };
@@ -51,17 +53,26 @@ function useClickAway(open: boolean, close: () => void) {
 export function Nav({ overlay = false }: { overlay?: boolean }) {
   const [menu, setMenu] = useState(false);
   const [cta, setCta] = useState(false);
-  const menuRef = useClickAway(menu, () => setMenu(false));
+  const closeMenu = useCallback(() => setMenu(false), []);
+  const menuRef = useClickAway(menu, closeMenu);
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 719px)");
+    const on = () => setMobile(mq.matches);
+    on(); mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   const ctaRef = useClickAway(cta, () => setCta(false));
   const { open } = useAppKit();
   const { address, status } = useAppKitAccount();
   const primary = usePrimaryName(status === "connected" ? address : undefined);
+  const walletLabel = status === "connected" && address ? (primary ?? shortAddr(address)) : status === "reconnecting" || status === "connecting" ? "Reconnecting…" : "Connect wallet";
 
   return (
     <header className={`z-30 flex flex-wrap items-start gap-[10px] p-4 md:p-5 ${overlay ? "relative min-[720px]:absolute min-[720px]:left-0 min-[720px]:top-0 min-[720px]:max-w-[calc(100%-560px)] min-[1100px]:max-w-[60%]" : "relative"}`}>
-      <div ref={menuRef} className="relative">
+      <div ref={menuRef} className="relative max-[719px]:w-full">
         <div className="flex h-[60px] items-stretch rounded-[6px]" style={{ background: "var(--color-pill)" }}>
-          <Link href="/" className="flex items-center gap-3 border-r border-white/12 px-6 text-[20px] font-medium tracking-[.02em] md:text-[22px]">
+          <Link href="/" className="flex items-center gap-3 max-[719px]:flex-1 border-r border-white/12 px-6 text-[20px] font-medium tracking-[.02em] md:text-[22px]">
             <Ring /> ASI NAMES
           </Link>
           <button aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="flex w-[72px] flex-col items-center justify-center gap-[6px] md:w-[96px]">
@@ -69,7 +80,11 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
             <span className="block h-[1.5px] w-[34px] bg-white transition-transform" style={{ transform: menu ? "translateY(-3.75px) rotate(-45deg)" : "" }} />
           </button>
         </div>
-        {menu && (
+        {menu && mobile && createPortal(
+          <MobileMenu onClose={closeMenu} wallet={{ connected: status === "connected" && !!address, open: () => open(), label: walletLabel }} />,
+          document.body,
+        )}
+        {menu && !mobile && (
           <nav className="glass absolute left-0 top-[70px] w-[300px] p-2 shadow-2xl" onClick={() => setMenu(false)}>
             {MENU.map((m) => (
               <Link key={m.label} href={m.href} className="block rounded-[4px] px-4 py-3 text-[17px] hover:bg-white/10">{m.label}</Link>
@@ -78,7 +93,7 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
         )}
       </div>
 
-      <div ref={ctaRef} className="relative">
+      <div ref={ctaRef} className="relative max-[719px]:hidden">
         <button onClick={() => setCta((v) => !v)} aria-expanded={cta} className="btn-accent relative flex h-[60px] w-[220px] flex-col justify-between px-[14px] py-[12px] text-left text-[16px] md:w-[300px]">
           <span>Register a name</span>
           <svg className={`absolute bottom-3 right-3 transition-transform ${cta ? "rotate-180" : ""}`} width="12" height="8" viewBox="0 0 12 8" aria-hidden><path d="M1 1l5 5 5-5" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
@@ -95,9 +110,9 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
         )}
       </div>
 
-      <button onClick={() => open()} title={address} className="btn-ghost mono flex h-[60px] max-w-[260px] items-center gap-[10px] px-5 text-[13px] tracking-[.06em] text-muted hover:text-white">
+      <button onClick={() => open()} title={address} className="btn-ghost mono flex h-[60px] max-w-[260px] max-[719px]:hidden items-center gap-[10px] px-5 text-[13px] tracking-[.06em] text-muted hover:text-white">
         {status === "connected" && address && <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#9dffc8]" />}
-        <span className="truncate">{status === "connected" && address ? (primary ?? shortAddr(address)) : status === "reconnecting" || status === "connecting" ? "Reconnecting…" : "Connect wallet"}</span>
+        <span className="truncate">{walletLabel}</span>
       </button>
     </header>
   );

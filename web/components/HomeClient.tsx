@@ -16,8 +16,8 @@ export function CopyField({ value }: { value: string }) {
 }
 
 /** Single-open accordion (07 FAQ). */
-export function Faq({ items }: { items: { q: string; a: ReactNode }[] }) {
-  const [open, setOpen] = useState(0);
+export function Faq({ items, initial = 0 }: { items: { q: string; a: ReactNode }[]; initial?: number }) {
+  const [open, setOpen] = useState(initial);
   return (
     <div className="flex flex-col gap-2">
       {items.map((f, i) => {

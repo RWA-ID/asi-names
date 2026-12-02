@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 export const DEV_SECTIONS = [
   { id: "sdk", label: "SDK" },
   { id: "mcp", label: "MCP server" },
+  { id: "agents", label: "AI agents" },
   { id: "resolve", label: "Resolving" },
   { id: "contracts", label: "Contracts" },
 ];

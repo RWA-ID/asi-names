@@ -23,7 +23,15 @@ const commitAbi = parseAbi(["function commitments(bytes32) view returns (uint256
 
 export function RegisterFlow() {
   const params = useSearchParams();
-  const [input, setInput] = useState(params.get("name") ?? "");
+  return <RegisterCore initialName={params.get("name") ?? ""} />;
+}
+
+/**
+ * The commit -> wait -> register flow. `sheet`: the compact mobile pop-up (no page heading,
+ * trails or card column); a commit made here resumes on /register/ and vice versa.
+ */
+export function RegisterCore({ initialName, sheet = false }: { initialName: string; sheet?: boolean }) {
+  const [input, setInput] = useState(initialName);
   const parsed = useMemo(() => parseInput(input), [input]);
   const name = "error" in parsed ? null : parsed.name;
   const status = useNameStatus(input);
@@ -153,16 +161,16 @@ export function RegisterFlow() {
 
   return (
     <div className="relative">
-      <NeonTrails viewBox="0 0 1440 300" className="-left-7 bottom-[-170px] h-[300px] w-[calc(100%+56px)]" paths={[
+      {!sheet && <NeonTrails viewBox="0 0 1440 300" className="-left-7 bottom-[-170px] h-[300px] w-[calc(100%+56px)]" paths={[
         { d: "M-20 260 C400 260 700 140 1000 140 S1300 180 1460 160", color: TRAIL.orange, width: 2, glow: 8 },
         { d: "M-20 280 C420 280 720 160 1020 160 S1320 200 1460 180", color: TRAIL.blue, width: 2, glow: 6 },
-      ]} />
-      <div className="relative grid grid-cols-1 gap-12 min-[1100px]:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="flex min-w-0 flex-col gap-7">
-          <Kicker>REGISTER</Kicker>
-          <h1 className="m-0 text-[clamp(52px,7.2vw,104px)] font-normal leading-[0.94] tracking-[-0.05em]">Claim <span className="text-accent">your name.</span></h1>
+      ]} />}
+      <div className={`relative grid grid-cols-1 ${sheet ? "gap-5" : "gap-12 min-[1100px]:grid-cols-[minmax(0,1fr)_380px]"}`}>
+        <div className={`flex min-w-0 flex-col ${sheet ? "gap-5" : "gap-7"}`}>
+          {!sheet && <Kicker>REGISTER</Kicker>}
+          {!sheet && <h1 className="m-0 text-[clamp(52px,7.2vw,104px)] font-normal leading-[0.94] tracking-[-0.05em]">Claim <span className="text-accent">your name.</span></h1>}
 
-          <div className="field flex h-[64px] items-center gap-2 p-2 min-[720px]:h-[76px]">
+          <div className={`field flex items-center gap-2 p-2 ${sheet ? "h-[56px]" : "h-[64px] min-[720px]:h-[76px]"}`}>
             <input value={input} onChange={(e) => { setInput(e.target.value); setPhase("form"); setPending(null); }} placeholder="yourname" aria-label="Name"
               autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={phase !== "form"}
               className="min-w-0 flex-1 bg-transparent px-[14px] text-[24px] tracking-[-0.02em] outline-none placeholder:text-white/45 min-[720px]:text-[30px]" />
@@ -175,7 +183,7 @@ export function RegisterFlow() {
           )}
 
           {(!name || available !== false || phase !== "form") && (
-            <div className="glass flex flex-col gap-[30px] p-5 min-[720px]:p-[30px]">
+            <div className={`flex flex-col gap-[30px] ${sheet ? "" : "glass p-5 min-[720px]:p-[30px]"}`}>
               {/* 3-node stepper */}
               <div className="relative">
                 <div className="absolute left-[21px] right-[21px] top-5 h-[2px] bg-white/14" />
@@ -270,17 +278,17 @@ export function RegisterFlow() {
               {error && <div className="rounded-[6px] border border-[#ff9a8a]/40 bg-[#ff9a8a]/10 p-4 text-[15px] text-[#ffd0c8]">{error}</div>}
             </div>
           )}
-          <p className="mono max-w-[760px] text-[12px] leading-[1.6] text-faint">Two transactions: a commit, then the register about a minute later, so nobody can front-run your name. You can close this page in between; it resumes here.</p>
+          <p className="mono max-w-[760px] text-[12px] leading-[1.6] text-faint">Two transactions: a commit, then the register about a minute later, so nobody can front-run your name. You can close {sheet ? "this window" : "this page"} in between; it resumes {sheet ? "when you search the name again" : "here"}.</p>
         </div>
 
-        <aside className="flex flex-col gap-4 min-[1100px]:pt-[150px]">
+        {!sheet && <aside className="flex flex-col gap-4 min-[1100px]:pt-[150px]">
           <NameCard name={name ?? "yourname.asi"} className="w-full max-w-[380px] shadow-[0_40px_100px_rgba(0,0,0,.5)]" />
           <dl className="flex max-w-[380px] flex-col text-[15px]">
             {[["Token", "Wrapped ERC-1155"], ["Card art", "Onchain SVG"], ["Contracts owned by", "2-of-3 Safe"]].map(([k, v], i) => (
               <div key={k} className={`flex justify-between py-3 ${i < 2 ? "border-b border-white/10" : ""}`}><dt className="text-muted">{k}</dt><dd>{v}</dd></div>
             ))}
           </dl>
-        </aside>
+        </aside>}
       </div>
     </div>
   );
