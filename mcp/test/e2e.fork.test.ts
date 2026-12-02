@@ -61,7 +61,7 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
     const t = await mcp.listTools();
     expect(t.tools.map((x) => x.name).sort()).toEqual([
       "check_name", "list_names", "prepare_register_complete", "prepare_registration", "prepare_renew",
-      "prepare_set_primary_name", "prepare_set_records", "prepare_wrap", "resolve", "reverse_lookup", "send_transaction",
+      "prepare_set_primary_name", "prepare_set_records", "prepare_wrap", "resolve", "reverse_lookup", "send_transaction", "verify_agent",
     ]);
   });
 
@@ -138,6 +138,23 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
     const after = (await call("check_name", { name: "mcp-e2e-one" })).data.expires;
     expect(Date.parse(after) - Date.parse(before)).toBe(365 * 86400 * 1000);
   }, 180_000);
+
+  it("ENSIP-25: attests an ERC-8004 agent, verify_agent confirms, remove withdraws", async () => {
+    const KEY = "agent-registration[0x000100000101148004a169fb4a3325136eb29fa0ceb6d2e539a432][167]";
+    expect((await call("verify_agent", { name: "mcp-e2e-one", agent_id: "167" })).data.verified).toBe(false);
+    const rec = await call("prepare_set_records", { name: "mcp-e2e-one", wallet: user.address, records: { agent_registrations: [{ agent_id: "167" }] } });
+    expect(rec.error, JSON.stringify(rec.data)).toBe(false);
+    expect(rec.data.records.texts).toEqual({ [KEY]: "1" });
+    await runSteps(rec.data.steps);
+    const v = await call("verify_agent", { name: "mcp-e2e-one.asi", agent_id: "167" });
+    expect(v.data).toMatchObject({ name: "mcp-e2e-one.asi", verified: true, record_key: KEY, owner: user.address });
+    expect((await call("verify_agent", { name: "mcp-e2e-one", agent_id: "167", chain_id: 8453 })).data.verified).toBe(false);
+    expect((await call("resolve", { name: "mcp-e2e-one", text_keys: [KEY] })).data.text_records_untrusted[KEY]).toBe("1");
+    expect((await call("verify_agent", { name: "mcp-e2e-one", agent_id: "1]" })).error).toBe(true);
+    const rm = await call("prepare_set_records", { name: "mcp-e2e-one", wallet: user.address, records: { agent_registrations: [{ agent_id: "167", remove: true }] } });
+    await runSteps(rm.data.steps);
+    expect((await call("verify_agent", { name: "mcp-e2e-one", agent_id: "167" })).data.verified).toBe(false);
+  }, 120_000);
 
   it("refuses writes by a wallet that does not control the name", async () => {
     const other = privateKeyToAccount(generatePrivateKey()).address;
