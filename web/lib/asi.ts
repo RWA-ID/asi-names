@@ -2,6 +2,7 @@ import { createPublicClient, encodeFunctionData, getAddress, http, parseAbi, par
 import { mainnet } from "viem/chains";
 import { ASI_CONTRACTS as C, createAsiClient, namehash, normalizeAsiName, type TxRequest } from "@asi-names/sdk";
 import { RPC_URL } from "./wagmi";
+import { SITE } from "./site";
 
 export const publicClient = createPublicClient({ chain: mainnet, transport: http(RPC_URL) }) as PublicClient;
 export const asi = createAsiClient({ publicClient });
@@ -54,8 +55,48 @@ function decodeDns(hex: Hex): string {
 
 export type OwnedName = { name: string; wrapped: boolean; expires: number };
 
-/** Names an address holds now: transfer logs, then each owner re-checked onchain. */
+/**
+ * Names an address holds now. Asks the hosted MCP's list_names first: it scans the logs through a
+ * server-side archive RPC. The browser's public RPC (publicnode) refuses getLogs older than
+ * ~10-20k blocks without a token, so the direct scan below is only the fallback.
+ */
 export async function listNames(address: Address): Promise<OwnedName[]> {
+  try {
+    return await listNamesViaMcp(address);
+  } catch (mcpErr) {
+    try {
+      return await listNamesDirect(address);
+    } catch {
+      throw mcpErr;
+    }
+  }
+}
+
+async function listNamesViaMcp(address: Address): Promise<OwnedName[]> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 25_000);
+  try {
+    const res = await fetch(SITE.mcp, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_names", arguments: { address } } }),
+      signal: ctl.signal,
+    });
+    if (!res.ok) throw new Error(`name index returned HTTP ${res.status}`);
+    const body = (await res.json()) as { result?: { isError?: boolean; content?: { text: string }[] }; error?: { message: string } };
+    if (body.error) throw new Error(body.error.message);
+    const data = JSON.parse(body.result?.content?.[0]?.text ?? "{}") as { error?: string; names?: { name: string; wrapped: boolean; expires: string | null }[] };
+    if (body.result?.isError || !data.names) throw new Error(data.error ?? "name index returned no names");
+    return data.names
+      .map((n) => ({ name: n.name, wrapped: n.wrapped, expires: n.expires ? Math.floor(Date.parse(n.expires) / 1000) : 0 }))
+      .sort((x, y) => x.name.localeCompare(y.name));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Transfer logs, then each owner re-checked onchain. Needs an RPC that serves old getLogs. */
+async function listNamesDirect(address: Address): Promise<OwnedName[]> {
   const latest = await publicClient.getBlockNumber();
   const single = parseAbiItem("event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)");
   const erc721 = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)");
