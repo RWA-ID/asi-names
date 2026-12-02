@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPublicClient, createTestClient, createWalletClient, encodeFunctionData, http, parseAbi, parseEther, publicActions, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { mainnet } from "viem/chains";
-import { ASI_CONTRACTS, createAsiClient, registerName } from "../src/index.js";
+import { agentRegistrationTexts, ASI_CONTRACTS, createAsiClient, registerName } from "../src/index.js";
 
 const PORT = 8546;
 const RPC = `http://127.0.0.1:${PORT}`;
@@ -90,6 +90,23 @@ describe.runIf(process.env.FORK)("fork e2e", () => {
     expect((await pub.waitForTransactionReceipt({ hash: h })).status).toBe("success");
     expect(await asi.getName(user.address)).toBe("sdk-e2e-agent.asi");
     expect(await asi.getName(user.address, { chainId: 42161 })).toBe("sdk-e2e-agent.asi");
+  }, 60_000);
+
+  it("ENSIP-25: attests an agent registration, verifies it, then withdraws it", async () => {
+    const send = async (texts: Record<string, string>) => {
+      const tx = asi.prepareSetRecords("sdk-e2e-agent.asi", { texts });
+      const h = await wallet.sendTransaction({ to: tx.to, data: tx.data, value: tx.value });
+      expect((await pub.waitForTransactionReceipt({ hash: h })).status).toBe("success");
+    };
+    expect((await asi.verifyAgentRegistration("sdk-e2e-agent.asi", { agentId: 167 })).verified).toBe(false);
+    await send(agentRegistrationTexts([{ agentId: 167 }]));
+    const v = await asi.verifyAgentRegistration("sdk-e2e-agent", { agentId: "167" });
+    expect(v).toMatchObject({ name: "sdk-e2e-agent.asi", verified: true, value: "1", owner: user.address, wrapped: true });
+    expect(v.key).toBe("agent-registration[0x000100000101148004a169fb4a3325136eb29fa0ceb6d2e539a432][167]");
+    expect((await asi.verifyAgentRegistration("sdk-e2e-agent.asi", { agentId: 168 })).verified).toBe(false);
+    expect((await asi.verifyAgentRegistration("sdk-e2e-agent.asi", { agentId: 167, chainId: 8453 })).verified).toBe(false);
+    await send(agentRegistrationTexts([{ agentId: 167, remove: true }]));
+    expect((await asi.verifyAgentRegistration("sdk-e2e-agent.asi", { agentId: 167 })).verified).toBe(false);
   }, 60_000);
 
   it("registers with USDC (approve + register) and renews through the wrapper", async () => {

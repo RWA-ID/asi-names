@@ -66,6 +66,36 @@ Names that arrive unwrapped (trademark DNSSEC claim, direct ERC-721 transfer) sh
 OpenSea or in wallets. `prepareWrap` returns an approval for that one token when missing, then the
 `wrapETH2LD` call; a name with no resolver is pointed at the .asi PublicResolver.
 
+## AI agents: ERC-8004 registration (ENSIP-25, draft)
+
+[ENSIP-25](https://docs.ens.domains/ensip/25/) lets a name attest that it is a given agent in an
+onchain agent registry such as ERC-8004. The attestation is one text record whose key
+`agent-registration[<registry>][<agentId>]` carries the registry as an ERC-7930 interoperable
+address. Any non-empty value counts, and `"1"` is the recommended one. It needs no contract changes:
+the .asi PublicResolver stores it like any other text record.
+
+```ts
+import { agentRegistrationKey, agentRegistrationTexts } from "@asi-names/sdk";
+
+agentRegistrationKey({ agentId: 167 });   // ERC-8004 identity registry on Ethereum by default
+// "agent-registration[0x000100000101148004a169fb4a3325136eb29fa0ceb6d2e539a432][167]"
+
+// attest (value "1"), or withdraw with remove: true (value "")
+asi.prepareSetRecords("myagent.asi", { texts: agentRegistrationTexts([{ agentId: 167 }]) });
+// registry on another chain, or any other registry
+agentRegistrationKey({ agentId: 42, chainId: 8453 });
+agentRegistrationKey({ agentId: 42, registry: "0x…", chainId: 1 });
+
+await asi.verifyAgentRegistration("myagent.asi", { agentId: 167 });
+// { name, key, verified: true, value: "1", owner: "0x…", wrapped: true }
+```
+
+`verifyAgentRegistration` checks the name's side only. Read the agent id and the claimed name from
+the registry entry itself. The record is not cleared when a name changes hands, so the current
+`owner` is returned for you to check. ENS-only tools (8004scan and others) do not resolve .asi
+names, so they will not see this record until they add .asi resolution. The spec is a draft and
+may change.
+
 ## Pricing (per year)
 
 | Length | Price |

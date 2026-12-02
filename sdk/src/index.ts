@@ -1,5 +1,14 @@
 export { createAsiClient, recordCalls } from "./client.js";
 export type { AsiClient, AsiClientOptions, Price, Records, RegisterParams, TxRequest } from "./client.js";
+export {
+  AGENT_REGISTRATION_VALUE,
+  ERC8004_IDENTITY_REGISTRY,
+  agentRegistrationKey,
+  agentRegistrationTexts,
+  decodeErc7930Address,
+  erc7930Address,
+} from "./agent.js";
+export type { AgentRegistration } from "./agent.js";
 export { registerName } from "./register.js";
 export type { RegisterProgress } from "./register.js";
 export {

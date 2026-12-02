@@ -24,6 +24,7 @@ import {
   universalResolverAbi,
   wrappedRegistrarAbi,
 } from "./abis.js";
+import { agentRegistrationKey, type AgentRegistration } from "./agent.js";
 import { ASI_CONTRACTS, ASI_TOKENS, COIN_TYPE_DEFAULT, type PaymentToken } from "./constants.js";
 import {
   AsiNameError,
@@ -155,6 +156,19 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
       if (!res) return null;
       const v = decodeFunctionResult({ abi: resolverAbi, functionName: "text", data: res }) as string;
       return v === "" ? null : v;
+    },
+
+    /**
+     * ENSIP-25 (draft): does `name` attest that it is this agent in this registry?
+     * Checks the ENS side only: take `agentId` and the claimed name from the registry entry
+     * itself. The record survives a transfer, so `owner` is returned: a name that changed hands
+     * may carry the previous owner's attestation.
+     */
+    async verifyAgentRegistration(name: string, r: AgentRegistration) {
+      const n = normalizeAsiName(name);
+      const key = agentRegistrationKey(r);
+      const [value, o] = await Promise.all([api.getText(n, key), api.getOwner(n)]);
+      return { name: n, key, verified: value !== null, value, owner: o.owner, wrapped: o.wrapped };
     },
 
     /** The website: `ipfs://...` / `ipns://...` (or the raw hex for other codecs). */

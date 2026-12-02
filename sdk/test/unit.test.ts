@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeContenthash, dnsEncode, encodeContenthash, evmCoinType, labelLength, normalizeAsiName, secondLevelLabel } from "../src/index.js";
+import { agentRegistrationKey, agentRegistrationTexts, decodeErc7930Address, decodeContenthash, dnsEncode, encodeContenthash, ERC8004_IDENTITY_REGISTRY, erc7930Address, evmCoinType, labelLength, normalizeAsiName, secondLevelLabel } from "../src/index.js";
 
 describe("names", () => {
   it("normalizes and appends .asi", () => {
@@ -44,5 +44,38 @@ describe("contenthash (EIP-1577)", () => {
     const uri = decodeContenthash(hex)!;
     expect(uri.startsWith("ipfs://bafy")).toBe(true);
     expect(encodeContenthash(uri)).toBe(hex);
+  });
+});
+
+describe("ENSIP-25 agent registration", () => {
+  const SPEC_REGISTRY = "0x000100000101148004a169fb4a3325136eb29fa0ceb6d2e539a432";
+  const SPEC_KEY = `agent-registration[${SPEC_REGISTRY}][167]`;
+  it("encodes the spec's ERC-7930 example", () => {
+    expect(erc7930Address(1, ERC8004_IDENTITY_REGISTRY)).toBe(SPEC_REGISTRY);
+    expect(erc7930Address(1, "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432")).toBe(SPEC_REGISTRY);
+  });
+  it("builds the spec's example key (default registry = ERC-8004 on Ethereum)", () => {
+    expect(agentRegistrationKey({ agentId: 167 })).toBe(SPEC_KEY);
+    expect(agentRegistrationKey({ agentId: "167", registry: ERC8004_IDENTITY_REGISTRY, chainId: 1 })).toBe(SPEC_KEY);
+    expect(agentRegistrationKey({ agentId: 167n, registry: SPEC_REGISTRY })).toBe(SPEC_KEY);
+    expect(agentRegistrationKey({ agentId: 167, registry: SPEC_REGISTRY.toUpperCase().replace("0X", "0x") as `0x${string}` })).toBe(SPEC_KEY);
+  });
+  it("encodes multi-byte chain ids (Base 8453 = 0x2105)", () => {
+    const hex = erc7930Address(8453, ERC8004_IDENTITY_REGISTRY);
+    expect(hex).toBe("0x00010000022105148004a169fb4a3325136eb29fa0ceb6d2e539a432");
+    expect(decodeErc7930Address(hex)).toEqual({ chainId: 8453n, address: ERC8004_IDENTITY_REGISTRY });
+  });
+  it("rejects bad input", () => {
+    expect(() => agentRegistrationKey({ agentId: "" })).toThrow(/empty/);
+    expect(() => agentRegistrationKey({ agentId: "1]" })).toThrow(/\[ or \]/);
+    expect(() => agentRegistrationKey({ agentId: 1, registry: SPEC_REGISTRY, chainId: 8453 })).toThrow(/does not match/);
+    expect(() => decodeErc7930Address("0x0001000001010a1234")).toThrow(/20-byte/);
+    expect(() => erc7930Address(0, ERC8004_IDENTITY_REGISTRY)).toThrow();
+  });
+  it("writes '1' to attest and '' to withdraw", () => {
+    expect(agentRegistrationTexts([{ agentId: 167 }, { agentId: 5, chainId: 8453, remove: true }])).toEqual({
+      [SPEC_KEY]: "1",
+      "agent-registration[0x00010000022105148004a169fb4a3325136eb29fa0ceb6d2e539a432][5]": "",
+    });
   });
 });
