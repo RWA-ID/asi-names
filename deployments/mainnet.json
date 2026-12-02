@@ -19,7 +19,7 @@
   "ASIDNSClaim": "0xe78eC9D71AB25A62821Ae2f6473f4F628ED3afC0",
   "sunriseEnd": 1801093247,
   "tldLocked": true,
-  "reserved": 268,
+  "reserved": 282,
   "StaticMetadataService": "0xe5bbEb3bEF9a849D24A644421ace49ca440505Af",
   "compiler": {
     "solc": "0.8.26",
@@ -59,6 +59,12 @@
       "file": "deployments/safe-batch-07-reserve-x-spacex-grok.json",
       "what": "reserve x (x.com), spacex (spacex.com), grok (grok.com)",
       "executed": "2026-11-30",
+      "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-08-reserve-asi-alliance.json",
+      "what": "reserve fetch/fetchai/fet (fetch.ai), singularitynet/snet (singularitynet.io), superintelligence/asialliance (superintelligence.io), asichain (asichain.io), cudos (cudos.org), agentverse (agentverse.ai), asi1 (asi1.ai); assign chain + alliance to the Safe",
+      "executed": "2026-12-02",
       "verified": true
     }
   ],

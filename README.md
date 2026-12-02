@@ -251,7 +251,7 @@ ERC-721 collection have no `tokenURI` and stay blank.
 
 ## Trademark sunrise (DNSSEC claims)
 
-- Until **2027-01-27** (`sunriseEnd = 1801093247`), 271 brand labels are held by `ASIDNSClaim` (161 at launch + 107 web3 and payments brands in Safe batch 06 + x, spacex, grok in batch 07). Each
+- Until **2027-01-27** (`sunriseEnd = 1801093247`), 282 brand labels are held by `ASIDNSClaim` (161 at launch + 107 web3 and payments brands in Safe batch 06 + x, spacex, grok in batch 07 + 11 ASI Alliance labels in batch 08). Each
   is tied to one DNS domain (list: [`reserve/brands.csv`](reserve/brands.csv), DNSSEC status:
   [`reserve/status.csv`](reserve/status.csv)).
 - **To claim:** on a DNSSEC-signed domain, publish `_asi.<domain> TXT "a=0x<owner>"`, then call
@@ -314,7 +314,7 @@ test/
   DNSSECFork.t.sol     live DNSSEC proofs vs ours / ENS's oracle (fork)
   WrappedFork.t.sol    live register + wrap + renew against mainnet state (fork)
 deployments/           mainnet.json + Safe Transaction Builder batches 01-03
-reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 271), web3-batch06.csv
+reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 282), web3-batch06.csv
 sdk/  mcp/  web/  redirect/  tools/
 ```
 
@@ -364,6 +364,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-11-29 | Safe batch 03: wrap the Safe's 27 names and set the PublicResolver | [`deployments/safe-batch-03-…`](deployments/safe-batch-03-wrap-safe-names.json) |
 | 2026-11-29 | Web app live at asinames.xyz; pinned to IPFS as `bafybeibmqne4cuyxusgjbf2ilihkcgaf3gxpmjpcsloofowrp5ogs5vtfi` | `web/` |
 | 2026-11-29 | Safe batch 04: `names.asi` contenthash → the IPFS mirror | [`deployments/safe-batch-04-…`](deployments/safe-batch-04-names-asi-contenthash.json) |
+| 2026-12-02 | Safe batch 08: reserve 11 ASI Alliance labels (fetch, singularitynet, superintelligence, asichain, cudos, …) and assign `chain`, `alliance` to the Safe | [`deployments/safe-batch-08-…`](deployments/safe-batch-08-reserve-asi-alliance.json) |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 
