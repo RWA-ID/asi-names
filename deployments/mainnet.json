@@ -66,6 +66,12 @@
       "what": "reserve fetch/fetchai/fet (fetch.ai), singularitynet/snet (singularitynet.io), superintelligence/asialliance (superintelligence.io), asichain (asichain.io), cudos (cudos.org), agentverse (agentverse.ai), asi1 (asi1.ai); assign chain + alliance to the Safe",
       "executed": "2026-12-02",
       "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-09-wrap-chain-alliance.json",
+      "what": "wrap chain + alliance to the Safe with the PublicResolver (card art)",
+      "executed": "2026-12-02",
+      "verified": true
     }
   ],
   "mcp": {

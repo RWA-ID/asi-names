@@ -365,6 +365,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-11-29 | Web app live at asinames.xyz; pinned to IPFS as `bafybeibmqne4cuyxusgjbf2ilihkcgaf3gxpmjpcsloofowrp5ogs5vtfi` | `web/` |
 | 2026-11-29 | Safe batch 04: `names.asi` contenthash → the IPFS mirror | [`deployments/safe-batch-04-…`](deployments/safe-batch-04-names-asi-contenthash.json) |
 | 2026-12-02 | Safe batch 08: reserve 11 ASI Alliance labels (fetch, singularitynet, superintelligence, asichain, cudos, …) and assign `chain`, `alliance` to the Safe | [`deployments/safe-batch-08-…`](deployments/safe-batch-08-reserve-asi-alliance.json) |
+| 2026-12-02 | Safe batch 09: wrap `chain` and `alliance` (card art) and set the PublicResolver | [`deployments/safe-batch-09-…`](deployments/safe-batch-09-wrap-chain-alliance.json) |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 
