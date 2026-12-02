@@ -259,6 +259,11 @@ ERC-721 collection have no `tokenURI` and stay blank.
   (expiry = sunrise end + 365 days). `tools/claim.mjs <label> <domain> [--send]` builds the proof,
   simulates the claim and sends it.
 - Domains without DNSSEC get a manual `assign` from the Safe after a review (contact@asinames.xyz).
+  The Safe delivers the name **wrapped** (card art) and already pointing at the brand's address:
+  `tools/safe-claim-batch.mjs <label> <recipient> --out batch.json --simulate <anvil-fork-rpc>`
+  builds the 4-transaction batch (assign to the Safe, wrap, set addresses, transfer the wrapped name)
+  and fork-simulates it. Names claimed by DNSSEC arrive unwrapped; the owner wraps them with the
+  Wrap button on the name page (or `prepare_wrap` in the MCP server).
 - Unclaimed names expire at sunrise end and return to the market through the grace period and the
   premium.
 - **Why we run our own DNSSEC oracle:** since the October 2026 root KSK rollover, the root DNSKEY set
@@ -293,7 +298,7 @@ The Safe holds 27 names until 2028-01-27. All of them are wrapped and use the Pu
 | `@asi-names/mcp` | [`mcp/`](mcp) | 10 tools: `check_name`, `prepare_registration`, `prepare_register_complete`, `prepare_renew`, `prepare_set_records`, `prepare_set_primary_name`, `resolve`, `reverse_lookup`, `list_names`, `send_transaction`. It holds no keys. Every step carries a complete `transaction` for PayBox and similar signers, and `send_transaction` only relays `.asi` transactions. It runs as a Cloudflare Worker (`asi-mcp`, using Alchemy as its RPC) and over stdio. |
 | Web app | [`web/`](web) | Next.js 16 static export, Reown AppKit and wagmi. Served by Cloudflare (`asinames-web`) at asinames.xyz and pinned to IPFS for `names.asi`. Pages: register, name profile and management (records, primary name, renew, wrap), my names, developers, privacy, terms, disclaimer. |
 | Redirect | [`redirect/`](redirect) | Worker `asidomains-redirect`: asidomains.xyz and www → asinames.xyz (301, path kept). |
-| Tools | [`tools/`](tools) | `claim.mjs` / `proof.mjs` / `dnssec.mjs` (DNSSEC claims) and `verify-onchain.sh` (role and wiring audit). |
+| Tools | [`tools/`](tools) | `claim.mjs` / `proof.mjs` / `dnssec.mjs` (DNSSEC claims), `safe-claim-batch.mjs` (manual claims, delivered wrapped) and `verify-onchain.sh` (role and wiring audit). |
 
 ---
 
