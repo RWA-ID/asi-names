@@ -16,6 +16,7 @@ const CHAINS = [
   { name: "Optimism", id: "10", logo: "/chains/optimism.webp" },
   { name: "Polygon", id: "137", logo: "/chains/polygon.webp" },
   { name: "Robinhood Chain", id: "4663", logo: "/chains/robinhood.webp" },
+  { name: "Tempo", id: "4217", logo: "/chains/tempo.png" },
 ];
 
 const PILLARS = [

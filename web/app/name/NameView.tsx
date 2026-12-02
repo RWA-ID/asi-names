@@ -14,7 +14,7 @@ import { OpenSeaLogo } from "@/components/Logo";
 import { normalizeAsiName } from "@asi-names/sdk";
 import { Arrow, Chevron, Chip, CtaButton, Seg, fmtLong } from "@/components/Polish";
 
-const CHAINS: [number, string, string][] = [[1, "Ethereum", "/chains/ethereum.png"], [8453, "Base", "/chains/base.webp"], [42161, "Arbitrum", "/chains/arbitrum.webp"], [10, "Optimism", "/chains/optimism.webp"], [137, "Polygon", "/chains/polygon.webp"], [4663, "Robinhood Chain", "/chains/robinhood.webp"]];
+const CHAINS: [number, string, string][] = [[1, "Ethereum", "/chains/ethereum.png"], [8453, "Base", "/chains/base.webp"], [42161, "Arbitrum", "/chains/arbitrum.webp"], [10, "Optimism", "/chains/optimism.webp"], [137, "Polygon", "/chains/polygon.webp"], [4663, "Robinhood Chain", "/chains/robinhood.webp"], [4217, "Tempo", "/chains/tempo.png"]];
 const TEXTS: [string, string][] = [["description", "Description"], ["url", "Website"], ["avatar", "Avatar"], ["com.twitter", "X / Twitter"], ["com.github", "GitHub"], ["email", "Email"]];
 
 type Info = {
