@@ -25,7 +25,20 @@ const routes: RoutesConfig = {
     accepts: { scheme: "exact", price: PRICE, network: BASE, payTo: PAY_TO },
     description: `Demo: a paid hello from ${PAYEE_NAME}, an x402 payee bound to a .asi name`,
     mimeType: "application/json",
-    extensions: { "payee-name": { info: { name: PAYEE_NAME } } },
+    // With its schema, as the payee-name spec shows: x402 v2 clients such as mppx drop an
+    // extension that carries only `info`.
+    extensions: {
+      "payee-name": {
+        info: { name: PAYEE_NAME },
+        schema: {
+          $schema: "https://json-schema.org/draft/2020-12/schema",
+          type: "object",
+          properties: { name: { type: "string", minLength: 3, maxLength: 255, description: "An ENS name, ENSIP-15 normalized" } },
+          required: ["name"],
+          additionalProperties: false,
+        },
+      },
+    },
   },
 };
 
