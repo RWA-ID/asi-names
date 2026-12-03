@@ -15,3 +15,7 @@ mppx/dist/
 mppx/node_modules/
 .dev.vars
 **/.dev.vars
+payee-py/.venv/
+payee-py/**/__pycache__/
+payee-py/.pytest_cache/
+payee-py/src/*.egg-info/

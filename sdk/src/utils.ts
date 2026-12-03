@@ -48,7 +48,7 @@ export function secondLevelLabel(name: string): string {
 export const namehash = (name: string): Hex => ensNamehash(name);
 export const labelhash = (label: string): Hex => ensLabelhash(label);
 
-/** DNS wire format, as the UniversalResolver expects: "a.asi" -> 0x0161036173690000 */
+/** DNS wire format, as the UniversalResolver expects: "a.asi" -> 0x01610361736900 */
 export function dnsEncode(name: string): Hex {
   const out: number[] = [];
   for (const label of name.split(".")) {

@@ -70,6 +70,23 @@ jobs:
       # Offline: fake chains and fake 402 servers. Live tests (test:live) need mainnet and skip here.
       - run: npm test
 
+  payee-py:
+    name: payee-py (Python ${{ matrix.python }}, unit tests)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.11", "3.12"]
+    defaults:
+      run:
+        working-directory: payee-py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[test]"
+      - run: pytest -q
+
   mcp:
     name: MCP (typecheck + build)
     runs-on: ubuntu-latest
