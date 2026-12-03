@@ -78,9 +78,10 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
   });
 
   it("registers with ETH via commit -> wait -> register, signing only what the server returns", async () => {
-    const args = { name: "mcp-e2e-one", wallet: user.address, years: 1, records: { texts: { url: "https://example.com" }, contenthash: "ipfs://QmRAQB6YaCyidP37UdDnjFY5vQuiBrcqdyoW1CuDgwxkD4" } };
+    const args = { name: "mcp-e2e-one", wallet: user.address, years: 1, records: { solana: "AdjY2vkmKAQjK6Ddm68ZTf5wrSfrvBuYXjFBxx1gjwn1", texts: { url: "https://example.com" }, contenthash: "ipfs://QmRAQB6YaCyidP37UdDnjFY5vQuiBrcqdyoW1CuDgwxkD4" } };
     const step1 = await call("prepare_registration", args);
     expect(step1.error, JSON.stringify(step1.data)).toBe(false);
+    expect(step1.data.verify).toMatch(/no checksum/);
     await runSteps(step1.data.steps);
 
     const early = await call("prepare_register_complete", { ...args, secret: step1.data.secret });
@@ -101,6 +102,7 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
       registered: true, wrapped: true, owner: user.address,
       addresses_by_chain_id: { "1": user.address, "8453": user.address, "42161": user.address },
       text_records_untrusted: { url: "https://example.com" },
+      solana_address: "AdjY2vkmKAQjK6Ddm68ZTf5wrSfrvBuYXjFBxx1gjwn1",
     });
     expect(r.data.website).toMatch(/^ipfs:\/\/bafy/);
   }, 180_000);
@@ -118,11 +120,15 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
   }, 180_000);
 
   it("sets records, primary name, lists names and renews", async () => {
-    const rec = await call("prepare_set_records", { name: "mcp-e2e-one", wallet: user.address, records: { texts: { description: "agent" }, chain_addresses: { "8453": "0x000000000000000000000000000000000000bEEF" } } });
+    const bad = await call("prepare_set_records", { name: "mcp-e2e-one", wallet: user.address, records: { solana: "0x000000000000000000000000000000000000bEEF" } });
+    expect(bad.error).toBe(true); // an EVM address is not a Solana key
+    const rec = await call("prepare_set_records", { name: "mcp-e2e-one", wallet: user.address, records: { texts: { description: "agent" }, chain_addresses: { "8453": "0x000000000000000000000000000000000000bEEF" }, solana: "11111111111111111111111111111112" } });
+    expect(rec.data.verify).toMatch(/no checksum/);
     await runSteps(rec.data.steps);
     const r = await call("resolve", { name: "mcp-e2e-one", chain_ids: [8453] });
     expect(r.data.addresses_by_chain_id["8453"]).toBe("0x000000000000000000000000000000000000bEEF");
     expect(r.data.text_records_untrusted.description).toBe("agent");
+    expect(r.data.solana_address).toBe("11111111111111111111111111111112");
 
     const prim = await call("prepare_set_primary_name", { name: "mcp-e2e-one", wallet: user.address });
     await runSteps(prim.data.steps);

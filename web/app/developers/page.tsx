@@ -5,7 +5,7 @@ import { CopyButton, NodeRail } from "./DevClient";
 import { GitHubLogo } from "@/components/Logo";
 
 const SDK_VERSION = "0.1.4";
-const MCP_VERSION = "0.1.2";
+const MCP_VERSION = "0.1.3";
 const PAYEE_VERSION = "0.1.0";
 const MPPX_VERSION = "0.2.0";
 import { ASI_CONTRACTS } from "@asi-names/sdk";
@@ -33,9 +33,9 @@ const TOOLS: [string, string, "READ" | "WRITE" | "RELAY"][] = [
   ["prepare_registration", "Step 1: balance + ERC-1155 checks, commit tx and secret.", "WRITE"],
   ["prepare_register_complete", "Step 2, ~60s later: verifies commit age; approve (stablecoins) + register.", "WRITE"],
   ["prepare_renew", "Renew any name through the NameWrapper (keeps expiry in sync).", "WRITE"],
-  ["prepare_set_records", "Addresses, texts, IPFS site. Controller only.", "WRITE"],
+  ["prepare_set_records", "EVM + Solana addresses, texts, IPFS site. Controller only.", "WRITE"],
   ["prepare_set_primary_name", "Primary on every EVM chain; adds the address step if needed.", "WRITE"],
-  ["resolve", "Addresses per chain, untrusted text records, owner, expiry.", "READ"],
+  ["resolve", "Addresses per chain + Solana, untrusted text records, owner, expiry.", "READ"],
   ["reverse_lookup", "Verified primary name of an address on a chain.", "READ"],
   ["list_names", "Names a wallet holds, owners checked onchain.", "READ"],
   ["prepare_wrap", "Wraps an unwrapped name so its card shows on OpenSea.", "WRITE"],
