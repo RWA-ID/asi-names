@@ -4,7 +4,7 @@ import { Arrow, Chip, CodePanel, Kicker } from "@/components/Polish";
 import { CopyButton, NodeRail } from "./DevClient";
 import { GitHubLogo } from "@/components/Logo";
 
-const SDK_VERSION = "0.1.3";
+const SDK_VERSION = "0.1.4";
 const MCP_VERSION = "0.1.2";
 const PAYEE_VERSION = "0.1.0";
 const MPPX_VERSION = "0.2.0";
@@ -71,12 +71,13 @@ export default function Page() {
               <span className="k">import</span> {"{ createAsiClient, registerName }"} <span className="k">from</span> <span className="s">&quot;@asi-names/sdk&quot;</span>;{"\n"}
               <span className="k">const</span> asi = <span className="f">createAsiClient</span>({"{ rpcUrl: process.env.MAINNET_RPC }"});{"\n\n"}
               <span className="k">await</span> asi.<span className="f">getAddress</span>(<span className="s">&quot;myagent.asi&quot;</span>, {"{ chainId: "}<span className="n">8453</span>{" });  "}<span className="c">{"// any EVM chain"}</span>{"\n"}
+              <span className="k">await</span> asi.<span className="f">getSolanaAddress</span>(<span className="s">&quot;myagent.asi&quot;</span>);              <span className="c">{"// Solana, coin type 501"}</span>{"\n"}
               <span className="k">await</span> asi.<span className="f">getText</span>(<span className="s">&quot;myagent.asi&quot;</span>, <span className="s">&quot;url&quot;</span>);{"\n"}
               <span className="k">await</span> asi.<span className="f">getContenthash</span>(<span className="s">&quot;myagent.asi&quot;</span>);                 <span className="c">{"// ipfs://bafy…"}</span>{"\n"}
               <span className="k">await</span> asi.<span className="f">getName</span>(<span className="s">&quot;0x…&quot;</span>, {"{ chainId: "}<span className="n">42161</span>{" });            "}<span className="c">{"// verified primary name"}</span>{"\n\n"}
               <span className="c">{"// commit → ~60s → register, receipts checked"}</span>{"\n"}
               <span className="k">await</span> <span className="f">registerName</span>(asi, walletClient, {"{ name: "}<span className="s">&quot;myagent&quot;</span>, years: <span className="n">1</span>, token: <span className="s">&quot;USDC&quot;</span>,{"\n"}
-              {"  records: { address: "}<span className="s">&quot;0x…&quot;</span>{", texts: { url: "}<span className="s">&quot;https://…&quot;</span>{" } } });"}
+              {"  records: { address: "}<span className="s">&quot;0x…&quot;</span>{", solana: "}<span className="s">&quot;AdjY…&quot;</span>{", texts: { url: "}<span className="s">&quot;https://…&quot;</span>{" } } });"}
             </CodePanel>
           </section>
 
@@ -112,6 +113,21 @@ export default function Page() {
             <p className={P}>This checks the name&rsquo;s side only: take the agent id and the claimed name from the registry entry itself. The record is not cleared when a name changes hands, so the current <span className="mono text-white">owner</span> is returned for you to check. ENS-only tools such as 8004scan don&rsquo;t resolve .asi yet, so they won&rsquo;t see the record. The spec is a draft and may change.</p>
           </section>
 
+          <section id="privy" className="flex scroll-mt-24 flex-col gap-[22px]">
+            <H meta="Privy agent CLI · @asi-names/sdk ≥ 0.1.4">Privy agent wallets · <span className="text-accent">own a name</span></H>
+            <p className={P}>An agent on <a className="text-accent hover:text-white" href="https://agents.privy.io" target="_blank" rel="noopener noreferrer">Privy&rsquo;s agent wallets</a> gets an Ethereum and a Solana wallet. A .asi name can hold both. The SDK builds plain <span className="mono text-white">{"{ to, value, data }"}</span> transactions. Privy&rsquo;s <span className="mono text-white">rpc eth_sendTransaction</span> sends them and fills in nonce, gas and fees itself, so no adapter is needed. <a className="text-accent hover:text-white" href="https://etherscan.io/tx/0xc31f032c2e127754158799935883344f68141cbd0b73a9c2b34331458a1d6b66" target="_blank" rel="noopener noreferrer">test.asi</a> was registered this way on mainnet, by the agent, with both addresses set in the same transaction.</p>
+            <CodePanel file="register from a Privy agent" context="commit → ~60s → register">
+              <span className="k">const</span> records = {"{ address: agentEth, solana: agentSol };"}{"\n"}
+              <span className="k">const</span> {"{ tx, secret }"} = <span className="k">await</span> asi.<span className="f">prepareCommit</span>({"{ name: "}<span className="s">&quot;myagent&quot;</span>{", owner: agentEth, records });"}{"\n\n"}
+              <span className="c">{"// send it from the agent wallet"}</span>{"\n"}
+              {"privy-agent-wallet rpc --json '{ "}<span className="s">&quot;method&quot;</span>{": "}<span className="s">&quot;eth_sendTransaction&quot;</span>{", "}<span className="s">&quot;caip2&quot;</span>{": "}<span className="s">&quot;eip155:1&quot;</span>{","}{"\n"}
+              {"  "}<span className="s">&quot;params&quot;</span>{": { "}<span className="s">&quot;transaction&quot;</span>{": { "}<span className="s">&quot;to&quot;</span>{": tx.to, "}<span className="s">&quot;value&quot;</span>{": "}<span className="s">&quot;0x0&quot;</span>{", "}<span className="s">&quot;data&quot;</span>{": tx.data } } }'"}{"\n\n"}
+              <span className="c">{"// ≥ 60s after it is mined: the same, with value = toHex(register.value)"}</span>{"\n"}
+              <span className="k">const</span> [register] = <span className="k">await</span> asi.<span className="f">prepareRegister</span>({"{ name: "}<span className="s">&quot;myagent&quot;</span>{", owner: agentEth, records, secret });"}
+            </CodePanel>
+            <p className={P}>About 0.003 ETH covers a 4+ character name plus gas at around 2 gwei. The name is minted wrapped to the agent&rsquo;s Ethereum wallet. The SDK refuses a Solana address that doesn&rsquo;t decode to 32 bytes. Solana addresses have no checksum, though, so check the address against its source. With <span className="mono text-white">org.x402.origins</span> set, the agent can also be a <a className="text-accent hover:text-white" href="#payee">verified payee</a>: test.asi is the payee of <a className="text-accent hover:text-white" href="https://test.asinames.xyz" target="_blank" rel="noopener noreferrer">test.asinames.xyz</a>.</p>
+          </section>
+
           <section id="payee" className="flex scroll-mt-24 flex-col gap-[22px]">
             <H meta={`@asi-names/payee@${PAYEE_VERSION} · x402 payee-name`}>Verified payee · <span className="text-accent">x402</span></H>
             <p className={P}>A seller names its .asi name in its 402 response. Before paying, the client checks onchain that the name lists the origin it contacted and the <span className="mono text-white">payTo</span> it is about to pay. A lookalike host, or a swapped <span className="mono text-white">payTo</span>, gets a verdict of <span className="mono text-white">false</span> instead of a payment. Expired names and names inside their grace period don&rsquo;t pass, because an expired name still resolves.</p>
@@ -125,7 +141,7 @@ export default function Page() {
               <span className="k">const</span> [v] = <span className="k">await</span> <span className="f">verifyAsiPayee</span>(paymentRequired, <span className="s">&quot;https://api.example.com&quot;</span>, mainnetClient);{"\n"}
               <span className="c">{"// { verdict: true, reason: \"payee-bound\", matched_by: \"addr\", expires_at: \"…\" }"}</span>
             </CodePanel>
-            <p className={P}>Pass the origin your client actually connected to, never the 402&rsquo;s own <span className="mono text-white">resource.url</span>. Send the extension with its <span className="mono text-white">schema</span>, as the spec&rsquo;s example does: x402 v2 clients such as mppx drop an extension that has only <span className="mono text-white">info</span>. On mppx, use <a className="text-accent hover:text-white" href="#mppx">payeeCheck</a> below. The rules come from the <a className="text-accent hover:text-white" href="https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md" target="_blank" rel="noopener noreferrer">payee-name spec</a> through <span className="mono text-white">@x402identity/payee</span>, which verifies .eth names the same way. This package supplies the .asi contracts.</p>
+            <p className={P}>Pass the origin your client actually connected to, never the 402&rsquo;s own <span className="mono text-white">resource.url</span>. Send the extension with its <span className="mono text-white">schema</span>, as the spec&rsquo;s example does: x402 v2 clients such as mppx drop an extension that has only <span className="mono text-white">info</span>. On mppx, use <a className="text-accent hover:text-white" href="#mppx">payeeCheck</a> below. Live example: <a className="text-accent hover:text-white" href="https://test.asinames.xyz/hello" target="_blank" rel="noopener noreferrer">test.asinames.xyz/hello</a> ($0.001 USDC on Base) declares <span className="mono text-white">test.asi</span>, and its records list that origin and its <span className="mono text-white">payTo</span> (<a className="text-accent hover:text-white" href="https://github.com/RWA-ID/asi-names/tree/main/demo-endpoint" target="_blank" rel="noopener noreferrer">source</a>). The rules come from the <a className="text-accent hover:text-white" href="https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md" target="_blank" rel="noopener noreferrer">payee-name spec</a> through <span className="mono text-white">@x402identity/payee</span>, which verifies .eth names the same way. This package supplies the .asi contracts.</p>
           </section>
 
           <section id="mppx" className="flex scroll-mt-24 flex-col gap-[22px]">
@@ -149,7 +165,7 @@ export default function Page() {
 
           <section id="resolve" className="flex scroll-mt-24 flex-col gap-[22px]">
             <H meta="ENSIP-11 · ENSIP-19">Resolving <span className="text-accent">without the SDK</span></H>
-            <p className={P}>Call the UniversalResolver on Ethereum mainnet with the DNS-encoded name and the resolver calldata. For an EVM chain, ask for coin type <span className="mono text-white">0x80000000 | chainId</span> (ENSIP-11); the PublicResolver falls back to the default EVM record (ENSIP-19). Primary names: <span className="mono text-white">reverse(addressBytes, coinType)</span>, which verifies the forward record.</p>
+            <p className={P}>Call the UniversalResolver on Ethereum mainnet with the DNS-encoded name and the resolver calldata. For an EVM chain, ask for coin type <span className="mono text-white">0x80000000 | chainId</span> (ENSIP-11); the PublicResolver falls back to the default EVM record (ENSIP-19). Solana is coin type <span className="mono text-white">501</span>, stored as the raw 32-byte public key. Primary names: <span className="mono text-white">reverse(addressBytes, coinType)</span>, which verifies the forward record.</p>
             <CodePanel file="UniversalResolver" context={ASI_CONTRACTS.universalResolver}>
               <span className="f">resolve</span>(<span className="f">dnsEncode</span>(<span className="s">&quot;myagent.asi&quot;</span>), <span className="f">addr</span>(<span className="f">namehash</span>(<span className="s">&quot;myagent.asi&quot;</span>), <span className="n">0x80002105</span>))  <span className="c">{"// Base"}</span>{"\n"}
               <span className="f">reverse</span>(0xYourAddress, <span className="n">0x8000a4b1</span>)                                              <span className="c">{"// Arbitrum"}</span>

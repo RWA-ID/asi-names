@@ -5,6 +5,7 @@ export const DEV_SECTIONS = [
   { id: "sdk", label: "SDK" },
   { id: "mcp", label: "MCP server" },
   { id: "agents", label: "AI agents" },
+  { id: "privy", label: "Privy agents" },
   { id: "payee", label: "Verified payee" },
   { id: "mppx", label: "MPP identity" },
   { id: "resolve", label: "Resolving" },

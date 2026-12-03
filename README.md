@@ -209,11 +209,14 @@ they run during registration.
 3. If the name has no record for that chain, the PublicResolver returns the **default EVM record**
    (`0x80000000`). One `setAddr(node, 0x80000000, addr)` therefore covers every EVM chain, and a
    per-chain record overrides it.
+4. Solana uses coin type `501` and stores the raw 32-byte public key (ENSIP-9). Other chains use their
+   SLIP-44 coin type.
 
 ```ts
 import { createAsiClient } from "@asi-names/sdk";
 const asi = createAsiClient({ rpcUrl: MAINNET_RPC });
 await asi.getAddress("myagent.asi", { chainId: 8453 });  // Base
+await asi.getSolanaAddress("myagent.asi");               // Solana (base58), coin type 501
 await asi.getContenthash("myagent.asi");                 // ipfs://bafy…
 ```
 
@@ -294,13 +297,28 @@ The Safe holds 27 names until 2028-01-27. All of them are wrapped and use the Pu
 
 | Package | Path | Notes |
 |---|---|---|
-| `@asi-names/sdk` | [`sdk/`](sdk) | viem-based. Reads go through the UniversalResolver (reverts return `null`, RPC errors throw). Wallet-agnostic transaction builders. `registerName()` times the commit wait with block time and checks every receipt. Before the commit, it checks that the owner can receive ERC-1155 tokens. |
+| `@asi-names/sdk` | [`sdk/`](sdk) | viem-based. Reads go through the UniversalResolver (reverts return `null`, RPC errors throw). Wallet-agnostic transaction builders. `registerName()` times the commit wait with block time and checks every receipt. Before the commit, it checks that the owner can receive ERC-1155 tokens. Since 0.1.4, `records.solana` writes a Solana address (coin type 501; refuses anything that isn't 32 bytes) and `getSolanaAddress()` reads it. |
 | `@asi-names/payee` | [`payee/`](payee) | Verifies the x402 [`payee-name`](https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md) extension for `.asi` names: a seller names its `.asi` name in its 402, and the client checks the name lists the origin it contacted and the `payTo`. A thin `.asi` layer over `@x402identity/payee`. |
 | `@asi-names/mppx` | [`mppx/`](mppx) | `.asi` name identity for [mppx](https://github.com/wevm/mppx) (MPP), working like its built-in ERC-8004 module. An agent signs requests and pays as its `.asi` name, and the server checks the name is live and points at that wallet. Since 0.2.0, `Asi.Client.payeeCheck` works the other way: an mppx client refuses to pay an x402 402 whose `.asi` or `.eth` payee name doesn't list the origin that answered and the `payTo` (fails closed). |
 | `@asi-names/mcp` | [`mcp/`](mcp) | 10 tools: `check_name`, `prepare_registration`, `prepare_register_complete`, `prepare_renew`, `prepare_set_records`, `prepare_set_primary_name`, `resolve`, `reverse_lookup`, `list_names`, `send_transaction`. It holds no keys. Every step carries a complete `transaction` for PayBox and similar signers, and `send_transaction` only relays `.asi` transactions. It runs as a Cloudflare Worker (`asi-mcp`, using Alchemy as its RPC) and over stdio. |
 | Web app | [`web/`](web) | Next.js 16 static export, Reown AppKit and wagmi. Served by Cloudflare (`asinames-web`) at asinames.xyz and pinned to IPFS for `names.asi`. Pages: register, name profile and management (records, primary name, renew, wrap), my names, developers, privacy, terms, disclaimer. |
+| x402 payee demo | [`demo-endpoint/`](demo-endpoint) | Worker `asi-demo-endpoint` at [test.asinames.xyz](https://test.asinames.xyz). `GET /hello` costs $0.001 USDC on Base (x402 v2 `exact`, keyless PayAI facilitator), pays the agent that owns `test.asi`, and declares `payee-name: test.asi`. `test.asi` lists this origin in `org.x402.origins`, so `@asi-names/payee` verifies it end to end. **Keep the hostname bound** while `test.asi` lists it. |
 | Redirect | [`redirect/`](redirect) | Worker `asidomains-redirect`: asidomains.xyz and www → asinames.xyz (301, path kept). |
 | Tools | [`tools/`](tools) | `claim.mjs` / `proof.mjs` / `dnssec.mjs` (DNSSEC claims), `safe-claim-batch.mjs` (manual claims, delivered wrapped) and `verify-onchain.sh` (role and wiring audit). |
+
+### Privy agent wallets
+
+An agent on [Privy's agent wallets](https://agents.privy.io) can own a `.asi` name with no adapter.
+The SDK's builders return `{ to, value, data }`, and `privy-agent-wallet rpc eth_sendTransaction`
+(caip2 `eip155:1`) sends them, filling in nonce, gas and fees itself. On 2026-12-03 a Privy agent
+registered **`test.asi`** this way:
+- commit: [`0x3ac6fd93…d70d`](https://etherscan.io/tx/0x3ac6fd93a35adeb91ecd40ab63afab0e0651a03af5e08dece35cfb38dffbd70d)
+- register: [`0xc31f032c…6b66`](https://etherscan.io/tx/0xc31f032c2e127754158799935883344f68141cbd0b73a9c2b34331458a1d6b66), 406,587 gas. It wrote the agent's Ethereum and Solana addresses in the same transaction.
+- `org.x402.origins`: [`0x6a5c8b58…cb57`](https://etherscan.io/tx/0x6a5c8b58e2d65103df27a2bc406e88268995d068138574887c15deac8c1ecb57)
+
+About 0.003 ETH covers a 4+ character name and gas at around 2 gwei. A proposal for a `--payee`
+check in Privy's `fetch-x402` is open at
+[privy-io/privy-agentic-wallets-skill#9](https://github.com/privy-io/privy-agentic-wallets-skill/issues/9).
 
 ---
 
@@ -322,7 +340,7 @@ test/
   WrappedFork.t.sol    live register + wrap + renew against mainnet state (fork)
 deployments/           mainnet.json + Safe Transaction Builder batches 01-10
 reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 282), web3-batch06.csv
-sdk/  mcp/  mppx/  payee/  web/  redirect/  tools/
+sdk/  mcp/  mppx/  payee/  web/  redirect/  demo-endpoint/  tools/
 ```
 
 ---
@@ -380,6 +398,8 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-02 | Safe batch 09: wrap `chain` and `alliance` (card art) and set the PublicResolver | [`deployments/safe-batch-09-…`](deployments/safe-batch-09-wrap-chain-alliance.json) |
 | 2026-12-02 | `@asi-names/payee` 0.1.0, `@asi-names/mppx` 0.1.0 and 0.2.0 (`payeeCheck`) published to npm | `payee/`, `mppx/` |
 | 2026-12-02 | Safe batch 10: `names.asi` contenthash → re-pinned site `bafybeic6csl…wuxgzy` (developers page for mppx 0.2.0) | [`deployments/safe-batch-10-…`](deployments/safe-batch-10-names-asi-contenthash.json) |
+| 2026-12-03 | A Privy agent wallet registers `test.asi` (wrapped, EVM + Solana records) and sets its `org.x402.origins`; x402 payee demo live at test.asinames.xyz | `demo-endpoint/` |
+| 2026-12-03 | `@asi-names/sdk` 0.1.4 published: Solana records (`records.solana`, `getSolanaAddress`) | `sdk/` |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 
