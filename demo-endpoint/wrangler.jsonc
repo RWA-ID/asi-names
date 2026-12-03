@@ -1,0 +1,10 @@
+{
+  "name": "asi-demo-endpoint",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // KEEP workers_dev true: an origin listed in a name's org.x402.origins must never disappear.
+  "workers_dev": true,
+  // test.asi's org.x402.origins lists https://test.asinames.xyz. Never remove this hostname.
+  "routes": [{ "pattern": "test.asinames.xyz", "custom_domain": true }]
+}
