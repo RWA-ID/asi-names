@@ -1,11 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Providers } from "./providers";
 import { SITE } from "@/lib/site";
 
-const hanken = Hanken_Grotesk({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-hanken", display: "swap" });
-const mono = Geist_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-geist-mono", display: "swap" });
+// Self-hosted (OFL, app/fonts): next/font/google downloads at build time and made CI flaky
+// (Turbopack "next/font/google queries have exactly one entry"). Same latin variable files
+// Google serves; next/font/local still preloads them and generates the size-adjusted fallback.
+const hanken = localFont({ src: "./fonts/HankenGrotesk-latin.woff2", weight: "300 500", variable: "--font-hanken", display: "swap" });
+const mono = localFont({ src: "./fonts/GeistMono-latin.woff2", weight: "400 500", variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
