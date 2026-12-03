@@ -362,8 +362,9 @@ FORK_URL=$MAINNET_RPC forge test --match-contract DNSSECFork --evm-version osaka
 cd sdk && npm test && LIVE=1 npx vitest run test/live.test.ts && FORK=1 npx vitest run test/fork.test.ts
 # payee + mppx (offline: real mppx client, fake x402 server and chain)
 cd payee && npm test && cd ../mppx && npm test
-# MCP (MCP-client e2e on an anvil fork)
-cd mcp && FORK=1 npx vitest run test/e2e.fork.test.ts
+# MCP (MCP-client e2e on an anvil fork). Fork from an RPC with full log history (Alchemy etc.):
+# list_names scans logs, and publicnode refuses older ranges, so 2 tests fail there.
+cd mcp && RPC_URL=$MAINNET_RPC FORK=1 npx vitest run test/e2e.fork.test.ts
 # Web
 cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 ```
