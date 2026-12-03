@@ -296,7 +296,7 @@ The Safe holds 27 names until 2028-01-27. All of them are wrapped and use the Pu
 |---|---|---|
 | `@asi-names/sdk` | [`sdk/`](sdk) | viem-based. Reads go through the UniversalResolver (reverts return `null`, RPC errors throw). Wallet-agnostic transaction builders. `registerName()` times the commit wait with block time and checks every receipt. Before the commit, it checks that the owner can receive ERC-1155 tokens. |
 | `@asi-names/payee` | [`payee/`](payee) | Verifies the x402 [`payee-name`](https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md) extension for `.asi` names: a seller names its `.asi` name in its 402, and the client checks the name lists the origin it contacted and the `payTo`. A thin `.asi` layer over `@x402identity/payee`. |
-| `@asi-names/mppx` | [`mppx/`](mppx) | `.asi` name identity for [mppx](https://github.com/wevm/mppx) (MPP), working like its built-in ERC-8004 module. An agent signs requests and pays as its `.asi` name, and the server checks the name is live and points at that wallet. |
+| `@asi-names/mppx` | [`mppx/`](mppx) | `.asi` name identity for [mppx](https://github.com/wevm/mppx) (MPP), working like its built-in ERC-8004 module. An agent signs requests and pays as its `.asi` name, and the server checks the name is live and points at that wallet. Since 0.2.0, `Asi.Client.payeeCheck` works the other way: an mppx client refuses to pay an x402 402 whose `.asi` or `.eth` payee name doesn't list the origin that answered and the `payTo` (fails closed). |
 | `@asi-names/mcp` | [`mcp/`](mcp) | 10 tools: `check_name`, `prepare_registration`, `prepare_register_complete`, `prepare_renew`, `prepare_set_records`, `prepare_set_primary_name`, `resolve`, `reverse_lookup`, `list_names`, `send_transaction`. It holds no keys. Every step carries a complete `transaction` for PayBox and similar signers, and `send_transaction` only relays `.asi` transactions. It runs as a Cloudflare Worker (`asi-mcp`, using Alchemy as its RPC) and over stdio. |
 | Web app | [`web/`](web) | Next.js 16 static export, Reown AppKit and wagmi. Served by Cloudflare (`asinames-web`) at asinames.xyz and pinned to IPFS for `names.asi`. Pages: register, name profile and management (records, primary name, renew, wrap), my names, developers, privacy, terms, disclaimer. |
 | Redirect | [`redirect/`](redirect) | Worker `asidomains-redirect`: asidomains.xyz and www → asinames.xyz (301, path kept). |
@@ -320,7 +320,7 @@ test/
   Metadata.t.sol       card JSON/SVG, sizing, escaping
   DNSSECFork.t.sol     live DNSSEC proofs vs ours / ENS's oracle (fork)
   WrappedFork.t.sol    live register + wrap + renew against mainnet state (fork)
-deployments/           mainnet.json + Safe Transaction Builder batches 01-03
+deployments/           mainnet.json + Safe Transaction Builder batches 01-10
 reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 282), web3-batch06.csv
 sdk/  mcp/  mppx/  payee/  web/  redirect/  tools/
 ```
@@ -342,6 +342,8 @@ FORK_URL=$MAINNET_RPC forge test --match-contract DNSSECFork --evm-version osaka
 
 # SDK (unit + live reads + anvil fork e2e)
 cd sdk && npm test && LIVE=1 npx vitest run test/live.test.ts && FORK=1 npx vitest run test/fork.test.ts
+# payee + mppx (offline: real mppx client, fake x402 server and chain)
+cd payee && npm test && cd ../mppx && npm test
 # MCP (MCP-client e2e on an anvil fork)
 cd mcp && FORK=1 npx vitest run test/e2e.fork.test.ts
 # Web
@@ -371,8 +373,13 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-11-29 | Safe batch 03: wrap the Safe's 27 names and set the PublicResolver | [`deployments/safe-batch-03-…`](deployments/safe-batch-03-wrap-safe-names.json) |
 | 2026-11-29 | Web app live at asinames.xyz; pinned to IPFS as `bafybeibmqne4cuyxusgjbf2ilihkcgaf3gxpmjpcsloofowrp5ogs5vtfi` | `web/` |
 | 2026-11-29 | Safe batch 04: `names.asi` contenthash → the IPFS mirror | [`deployments/safe-batch-04-…`](deployments/safe-batch-04-names-asi-contenthash.json) |
+| 2026-11-29 | Safe batch 05: `names.asi` contenthash → re-pinned site `bafybeih7wsx…ktymeq` | [`deployments/safe-batch-05-…`](deployments/safe-batch-05-names-asi-contenthash.json) |
+| 2026-11-30 | Safe batch 06: reserve 107 web3 and payments brand labels (268 total) | [`deployments/safe-batch-06-…`](deployments/safe-batch-06-reserve-web3-brands.json) |
+| 2026-11-30 | Safe batch 07: reserve `x`, `spacex`, `grok` (271 total) | [`deployments/safe-batch-07-…`](deployments/safe-batch-07-reserve-x-spacex-grok.json) |
 | 2026-12-02 | Safe batch 08: reserve 11 ASI Alliance labels (fetch, singularitynet, superintelligence, asichain, cudos, …) and assign `chain`, `alliance` to the Safe | [`deployments/safe-batch-08-…`](deployments/safe-batch-08-reserve-asi-alliance.json) |
 | 2026-12-02 | Safe batch 09: wrap `chain` and `alliance` (card art) and set the PublicResolver | [`deployments/safe-batch-09-…`](deployments/safe-batch-09-wrap-chain-alliance.json) |
+| 2026-12-02 | `@asi-names/payee` 0.1.0, `@asi-names/mppx` 0.1.0 and 0.2.0 (`payeeCheck`) published to npm | `payee/`, `mppx/` |
+| 2026-12-02 | Safe batch 10: `names.asi` contenthash → re-pinned site `bafybeic6csl…wuxgzy` (developers page for mppx 0.2.0) | [`deployments/safe-batch-10-…`](deployments/safe-batch-10-names-asi-contenthash.json) |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 
