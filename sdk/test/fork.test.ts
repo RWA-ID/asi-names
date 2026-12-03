@@ -55,6 +55,7 @@ describe.runIf(process.env.FORK)("fork e2e", () => {
       records: {
         address: user.address,
         chainAddresses: { 8453: "0x000000000000000000000000000000000000bEEF" },
+        solana: "AdjY2vkmKAQjK6Ddm68ZTf5wrSfrvBuYXjFBxx1gjwn1",
         texts: { description: "e2e", url: "https://example.com" },
         contenthash: "ipfs://QmRAQB6YaCyidP37UdDnjFY5vQuiBrcqdyoW1CuDgwxkD4",
       },
@@ -65,6 +66,7 @@ describe.runIf(process.env.FORK)("fork e2e", () => {
     expect(await asi.getAddress("sdk-e2e-agent.asi")).toBe(user.address);
     expect(await asi.getAddress("sdk-e2e-agent.asi", { chainId: 42161 })).toBe(user.address); // default record
     expect(await asi.getAddress("sdk-e2e-agent.asi", { chainId: 8453 })).toBe("0x000000000000000000000000000000000000bEEF");
+    expect(await asi.getSolanaAddress("sdk-e2e-agent.asi")).toBe("AdjY2vkmKAQjK6Ddm68ZTf5wrSfrvBuYXjFBxx1gjwn1");
     expect(await asi.getText("sdk-e2e-agent.asi", "url")).toBe("https://example.com");
     expect(await asi.getText("sdk-e2e-agent.asi", "missing")).toBeNull();
     expect(await asi.getContenthash("sdk-e2e-agent.asi")).toMatch(/^ipfs:\/\/bafy/);

@@ -117,6 +117,24 @@ function base58Encode(b: Uint8Array): string {
   return out;
 }
 
+/**
+ * A Solana address (base58) as the bytes a coin-type-501 record stores: the 32-byte public key.
+ * Throws on anything that is not exactly 32 bytes, so a typo can't be written as a payment record.
+ */
+export function encodeSolanaAddress(address: string): Hex {
+  const s = address.trim();
+  if (!s) throw new AsiNameError("Empty Solana address");
+  const bytes = base58Decode(s);
+  if (bytes.length !== 32) throw new AsiNameError(`Not a Solana address: decodes to ${bytes.length} bytes, expected 32`);
+  return bytesToHex(bytes);
+}
+
+/** A coin-type-501 record's bytes back to a base58 Solana address, or null when not 32 bytes. */
+export function decodeSolanaAddress(bytes: Hex): string | null {
+  const b = hexToBytes(bytes);
+  return b.length === 32 ? base58Encode(b) : null;
+}
+
 function base32Encode(b: Uint8Array): string {
   let bits = 0, value = 0, out = "";
   for (const x of b) {

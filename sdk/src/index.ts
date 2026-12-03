@@ -14,8 +14,10 @@ export type { RegisterProgress } from "./register.js";
 export {
   AsiNameError,
   decodeContenthash,
+  decodeSolanaAddress,
   dnsEncode,
   encodeContenthash,
+  encodeSolanaAddress,
   evmCoinType,
   labelLength,
   labelhash,

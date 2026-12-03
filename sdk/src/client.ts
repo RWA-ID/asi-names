@@ -25,12 +25,14 @@ import {
   wrappedRegistrarAbi,
 } from "./abis.js";
 import { agentRegistrationKey, type AgentRegistration } from "./agent.js";
-import { ASI_CONTRACTS, ASI_TOKENS, COIN_TYPE_DEFAULT, type PaymentToken } from "./constants.js";
+import { ASI_CONTRACTS, ASI_TOKENS, COIN_TYPE_DEFAULT, COIN_TYPE_SOLANA, type PaymentToken } from "./constants.js";
 import {
   AsiNameError,
   decodeContenthash,
+  decodeSolanaAddress,
   dnsEncode,
   encodeContenthash,
+  encodeSolanaAddress,
   evmCoinType,
   labelhash,
   namehash,
@@ -63,6 +65,8 @@ export interface Records {
   address?: Address;
   /** Per-chain overrides: { 8453: "0x...", 42161: "0x..." } */
   chainAddresses?: Record<number, Address>;
+  /** Solana address (base58), stored under coin type 501 as the raw 32-byte public key. */
+  solana?: string;
   /** IPFS / IPNS website: "ipfs://bafy..." */
   contenthash?: string;
 }
@@ -147,6 +151,17 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
       if (!res) return null;
       const bytes = decodeFunctionResult({ abi: resolverAbi, functionName: "addr", args: [node, coinType], data: res }) as Hex;
       return bytes && bytes.length === 42 ? getAddress(bytes) : null;
+    },
+
+    /** The Solana address (base58) `name` holds under coin type 501, or null. */
+    async getSolanaAddress(name: string): Promise<string | null> {
+      const n = normalizeAsiName(name);
+      const node = namehash(n);
+      const data = encodeFunctionData({ abi: resolverAbi, functionName: "addr", args: [node, COIN_TYPE_SOLANA] });
+      const res = await urResolve(n, data);
+      if (!res) return null;
+      const bytes = decodeFunctionResult({ abi: resolverAbi, functionName: "addr", args: [node, COIN_TYPE_SOLANA], data: res }) as Hex;
+      return bytes && bytes !== "0x" ? decodeSolanaAddress(bytes) : null;
     },
 
     async getText(name: string, key: string): Promise<string | null> {
@@ -436,6 +451,9 @@ export function recordCalls(name: string, r: Records): Hex[] {
   }
   for (const [chainId, a] of Object.entries(r.chainAddresses ?? {})) {
     calls.push(encodeFunctionData({ abi: resolverAbi, functionName: "setAddr", args: [node, evmCoinType(Number(chainId)), getAddress(a)] }));
+  }
+  if (r.solana) {
+    calls.push(encodeFunctionData({ abi: resolverAbi, functionName: "setAddr", args: [node, COIN_TYPE_SOLANA, encodeSolanaAddress(r.solana)] }));
   }
   for (const [k, v] of Object.entries(r.texts ?? {})) {
     calls.push(encodeFunctionData({ abi: resolverAbi, functionName: "setText", args: [node, k, v] }));

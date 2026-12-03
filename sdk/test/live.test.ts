@@ -15,13 +15,19 @@ describe.runIf(process.env.LIVE)("live mainnet", () => {
     expect((await asi.getPrice("ab", { token: "USDC" })).total).toBe(100_000_000n);
     expect((await asi.getPrice("a", { token: "USDC" })).total).toBe(300_000_000n);
   });
-  it("x402fi.asi (claimed by DNSSEC) is owned by the deployer, unwrapped", async () => {
+  it("x402fi.asi (claimed by DNSSEC, wrapped since) is owned by the deployer and is its primary name", async () => {
     const o = await asi.getOwner("x402fi.asi");
-    expect(o).toEqual({ owner: "0x5f11a48230f7CdaB91A2361576239091E4b1165b", wrapped: false });
+    expect(o).toEqual({ owner: "0x5f11a48230f7CdaB91A2361576239091E4b1165b", wrapped: true });
     expect(await asi.getExpiry("x402fi")).toBe(1832629247n);
+    expect(await asi.getAddress("x402fi.asi")).toBe("0x5f11a48230f7CdaB91A2361576239091E4b1165b");
+    expect(await asi.getName("0x5f11a48230f7CdaB91A2361576239091E4b1165b")).toBe("x402fi.asi");
+  });
+  it("test.asi (registered by a Privy agent) resolves its Solana record", async () => {
+    expect(await asi.getSolanaAddress("test.asi")).toBe("AdjY2vkmKAQjK6Ddm68ZTf5wrSfrvBuYXjFBxx1gjwn1");
+    expect(await asi.getSolanaAddress("x402fi.asi")).toBeNull();
   });
   it("unset records come back null, not errors", async () => {
-    expect(await asi.getAddress("x402fi.asi")).toBeNull();
-    expect(await asi.getName("0x5f11a48230f7CdaB91A2361576239091E4b1165b")).toBeNull();
+    expect(await asi.getAddress("zz-sdk-live-check-7731.asi")).toBeNull();
+    expect(await asi.getName("0x209693Bc6afc0C5328bA36FaF03C514EF312287C")).toBeNull();
   });
 });

@@ -17,6 +17,7 @@ const asi = createAsiClient({ rpcUrl: process.env.MAINNET_RPC }); // or { public
 
 await asi.getAddress("alice.asi");                     // Ethereum
 await asi.getAddress("alice.asi", { chainId: 8453 });  // Base: falls back to the all-EVM record
+await asi.getSolanaAddress("alice.asi");              // Solana (base58), coin type 501
 await asi.getText("alice.asi", "url");
 await asi.getContenthash("alice.asi");                 // "ipfs://bafy..."
 await asi.getName("0xabc…", { chainId: 42161 });       // verified primary name, or null
@@ -38,6 +39,7 @@ await registerName(asi, walletClient, {
   records: {
     address: "0x…",                     // every EVM chain
     chainAddresses: { 8453: "0x…" },    // per-chain override
+    solana: "AdjY…jwn1",                // Solana address (base58), coin type 501
     texts: { url: "https://…", description: "…" },
     contenthash: "ipfs://bafy…",        // IPFS website
   },
@@ -60,6 +62,26 @@ asi.prepareRenew({ name, years: 1 });
 asi.prepareSetRecords(name, { texts: { avatar: "ipfs://…" } });
 asi.prepareSetPrimaryName(name);       // primary on every EVM chain
 await asi.prepareWrap(name, holder);   // unwrapped name -> ERC-1155 with its onchain card
+```
+
+A Solana address is stored as its raw 32-byte public key (ENSIP-9, coin type 501).
+`encodeSolanaAddress` throws on anything that does not decode to 32 bytes, such as a truncated
+address or an EVM address pasted into the wrong field. Solana addresses have no checksum, though, so
+a typo that still decodes to 32 bytes passes: check the address against its source.
+
+### From a Privy agent wallet
+
+Privy's agent CLI sends `{ to, value, data }` and fills in nonce, gas and fees itself, so the
+builders above work unchanged. `test.asi` was registered this way on mainnet (owner: the agent's
+Ethereum wallet; records: its EVM and Solana addresses):
+
+```ts
+const records = { address: agentEth, solana: agentSol };
+const { tx, secret } = await asi.prepareCommit({ name: "myagent", owner: agentEth, records });
+// pnpm --package=@privy-io/agent-wallet-cli dlx privy-agent-wallet rpc --json \
+//   '{"method":"eth_sendTransaction","caip2":"eip155:1","params":{"transaction":{"to":"<tx.to>","value":"0x0","data":"<tx.data>"}}}'
+// …wait ≥ 60s after it is mined, then send the register tx the same way (value = toHex(tx.value)):
+const [register] = await asi.prepareRegister({ name: "myagent", owner: agentEth, records, secret });
 ```
 
 Names that arrive unwrapped (trademark DNSSEC claim, direct ERC-721 transfer) show no card art on

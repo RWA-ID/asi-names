@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentRegistrationKey, agentRegistrationTexts, decodeErc7930Address, decodeContenthash, dnsEncode, encodeContenthash, ERC8004_IDENTITY_REGISTRY, erc7930Address, evmCoinType, labelLength, normalizeAsiName, secondLevelLabel } from "../src/index.js";
+import { COIN_TYPE_SOLANA, decodeSolanaAddress, encodeSolanaAddress, namehash, recordCalls, agentRegistrationKey, agentRegistrationTexts, decodeErc7930Address, decodeContenthash, dnsEncode, encodeContenthash, ERC8004_IDENTITY_REGISTRY, erc7930Address, evmCoinType, labelLength, normalizeAsiName, secondLevelLabel } from "../src/index.js";
 
 describe("names", () => {
   it("normalizes and appends .asi", () => {
@@ -77,5 +77,34 @@ describe("ENSIP-25 agent registration", () => {
       [SPEC_KEY]: "1",
       "agent-registration[0x00010000022105148004a169fb4a3325136eb29fa0ceb6d2e539a432][5]": "",
     });
+  });
+});
+
+describe("Solana records (coin type 501)", () => {
+  // test.asi's Solana record, written by a Privy agent on mainnet (2026-12-03).
+  const SOL = "AdjY2vkmKAQjK6Ddm68ZTf5wrSfrvBuYXjFBxx1gjwn1";
+  const BYTES = "0x8f222f9dfd7abb5f13fb4c7c458b30997e15e33091de1e3256e746b92b410f0a";
+  it("encodes base58 to the raw 32-byte key and back", () => {
+    expect(encodeSolanaAddress(SOL)).toBe(BYTES);
+    expect(decodeSolanaAddress(BYTES)).toBe(SOL);
+  });
+  it("keeps leading zero bytes (base58 '1's)", () => {
+    const zeroLed = "11111111111111111111111111111112"; // System Program: 31 zero bytes + 0x01
+    expect(encodeSolanaAddress(zeroLed)).toBe("0x" + "00".repeat(31) + "01");
+    expect(decodeSolanaAddress(encodeSolanaAddress(zeroLed))).toBe(zeroLed);
+  });
+  it("refuses anything that is not a 32-byte key", () => {
+    expect(() => encodeSolanaAddress("0x924F200B13B25Eef95022a8903CB428cF6371124")).toThrow();
+    expect(() => encodeSolanaAddress(SOL.slice(0, -4))).toThrow(/32/);
+    expect(() => encodeSolanaAddress("")).toThrow();
+    expect(decodeSolanaAddress("0x1234")).toBeNull();
+  });
+  it("recordCalls writes setAddr(node, 501, key)", () => {
+    const [call] = recordCalls("test.asi", { solana: SOL });
+    const node = namehash("test.asi").slice(2);
+    expect(call.startsWith("0x8b95dd71")).toBe(true); // setAddr(bytes32,uint256,bytes)
+    expect(call).toContain(node);
+    expect(call).toContain(COIN_TYPE_SOLANA.toString(16).padStart(64, "0"));
+    expect(call).toContain(BYTES.slice(2));
   });
 });

@@ -31,6 +31,8 @@ export const ASI_NODE: Hex = "0xbc2f332e8aea2d6fa479b875008d7cae2a833e44b2bd61f1
 export const COIN_TYPE_DEFAULT = 0x80000000n;
 /** SLIP-44 coin type for Ethereum mainnet addresses. */
 export const COIN_TYPE_ETH = 60n;
+/** SLIP-44 coin type for Solana. The record holds the raw 32-byte public key (ENSIP-9). */
+export const COIN_TYPE_SOLANA = 501n;
 
 export const SECONDS_PER_YEAR = 365n * 24n * 60n * 60n;
 export const MIN_REGISTRATION_SECONDS = 28n * 24n * 60n * 60n;
