@@ -25,6 +25,7 @@ import {
   wrappedRegistrarAbi,
 } from "./abis.js";
 import { agentRegistrationKey, type AgentRegistration } from "./agent.js";
+import { checkHumanProof, type HumanProof, type HumanProofOptions } from "./human.js";
 import { ASI_CONTRACTS, ASI_TOKENS, COIN_TYPE_DEFAULT, COIN_TYPE_SOLANA, type PaymentToken } from "./constants.js";
 import {
   AsiNameError,
@@ -184,6 +185,15 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
       const key = agentRegistrationKey(r);
       const [value, o] = await Promise.all([api.getText(n, key), api.getOwner(n)]);
       return { name: n, key, verified: value !== null, value, owner: o.owner, wrapped: o.wrapped };
+    },
+
+    /**
+     * Is `name` backed by a verified human (Self Agent ID on Celo)? `verified` is true only when
+     * the name links to a Self agent (ENSIP-25), the agent NFT belongs to the name's owner, and
+     * its proof of human is fresh. "inconclusive" means a read failed: never treat it as false.
+     */
+    async getHumanProof(name: string, opts: HumanProofOptions = {}): Promise<HumanProof> {
+      return checkHumanProof(api, name, opts);
     },
 
     /** The website: `ipfs://...` / `ipns://...` (or the raw hex for other codecs). */

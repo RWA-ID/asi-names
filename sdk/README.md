@@ -118,6 +118,42 @@ the registry entry itself. The record is not cleared when a name changes hands, 
 names, so they will not see this record until they add .asi resolution. The spec is a draft and
 may change.
 
+## Proof of human (Self Agent ID)
+
+A person verifies their passport once in the [Self](https://self.xyz) app. Self mints a soulbound
+ERC-8004 agent NFT on Celo carrying the proof ([Self Agent ID](https://docs.self.xyz/docs/agent-id/overview/)).
+A `.asi` name opts in by linking to that agent with an ENSIP-25 record:
+
+```ts
+import { selfAgentLinkTexts } from "@asi-names/sdk";
+
+// The owner links myagent.asi to Self agent 42 (Celo mainnet).
+const tx = asi.prepareSetRecords("myagent.asi", { texts: selfAgentLinkTexts(42) });
+
+const h = await asi.getHumanProof("myagent.asi");
+// { verified: true, reason: "human-verified", agentId: "42", proofExpiresAt: 1830000000n, ... }
+```
+
+`verified` is `true` only while all of these hold, read live on Ethereum and Celo:
+
+1. The name is registered and unexpired.
+2. It holds the ENSIP-25 record for the agent. That's the owner's opt-in, and it says which agent.
+3. The agent NFT's owner on Celo is the name's owner. Nobody can point a name at someone else's
+   proof, and a sold name loses the badge, because the soulbound proof doesn't move with it.
+4. The proof exists and is fresh. Self proofs expire.
+
+The agent is found from the name's owner or its address record (Self's simple and wallet-free
+modes). In linked mode the agent key differs from the owner, so pass `{ agentId }`.
+
+| `reason` | `verified` |
+|---|---|
+| `human-verified` | `true` |
+| `not-registered`, `name-expired`, `no-agent`, `not-linked`, `agent-not-found`, `owner-mismatch`, `no-human-proof`, `proof-expired` | `false` |
+| `read-failed` | `"inconclusive"`: a read failed. Never treat it as `false` |
+
+`{ network: "celo-sepolia" }` checks Self's testnet registry, where the Self app can generate a
+mock passport. Default `"celo"` (mainnet). Pass `celoClient` to use your own RPC.
+
 ## Pricing (per year)
 
 | Length | Price |

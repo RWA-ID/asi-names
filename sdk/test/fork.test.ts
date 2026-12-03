@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPublicClient, createTestClient, createWalletClient, encodeFunctionData, http, parseAbi, parseEther, publicActions, type PublicClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { mainnet } from "viem/chains";
-import { agentRegistrationTexts, ASI_CONTRACTS, createAsiClient, registerName } from "../src/index.js";
+import { agentRegistrationTexts, ASI_CONTRACTS, createAsiClient, namehash, registerName, selfAgentLinkTexts } from "../src/index.js";
 
 const PORT = 8546;
 const RPC = `http://127.0.0.1:${PORT}`;
@@ -155,5 +155,42 @@ describe.runIf(process.env.FORK)("fork e2e", () => {
       .toBe(ASI_CONTRACTS.publicResolver);
     expect(await asi.getAddress("sdk-usdc")).toBe(user.address); // records survive the round trip
     await expect(asi.prepareWrap("sdk-usdc", user.address)).rejects.toThrow(/already wrapped/);
+  }, 120_000);
+
+  it("proof of human: test.asi linked to Self's demo agent 5 (Celo Sepolia, read live) only counts once its owner holds the agent", async () => {
+    // Fork only. test.asi's owner links it to agent 5, which belongs to Self's demo wallet.
+    const NAME = "test.asi";
+    const holder = (await asi.getOwner(NAME)).owner!;
+    const SELF_DEMO = "0xa7f2b8a0ba50b099ee2ad16a91176bed96e103f7" as const;
+    const STRANGER = "0x000000000000000000000000000000000000bEEF" as const;
+    const node = namehash(NAME);
+    const set = parseAbi(["function setText(bytes32,string,string)"]);
+    const xfer = parseAbi(["function safeTransferFrom(address,address,uint256,uint256,bytes)"]);
+    const send = async (from: `0x${string}`, to: `0x${string}`, data: `0x${string}`) => {
+      await test.impersonateAccount({ address: from });
+      await test.setBalance({ address: from, value: parseEther("1") });
+      const h = await test.sendUnsignedTransaction({ from, to, data });
+      expect((await test.waitForTransactionReceipt({ hash: h })).status).toBe("success");
+    };
+    const opts = { network: "celo-sepolia", agentId: 5 } as const;
+
+    expect((await asi.getHumanProof(NAME, opts)).reason).toBe("not-linked");
+    const [key, value] = Object.entries(selfAgentLinkTexts(5, "celo-sepolia"))[0]!;
+    await send(holder, ASI_CONTRACTS.publicResolver, encodeFunctionData({ abi: set, functionName: "setText", args: [node, key, value] }));
+
+    // Linked, but the agent is someone else's: a name can't borrow another person's proof.
+    expect(await asi.getHumanProof(NAME, opts)).toMatchObject({ verified: false, reason: "owner-mismatch" });
+
+    // The agent's owner holds the name: human-backed.
+    const toDemo = encodeFunctionData({ abi: xfer, functionName: "safeTransferFrom", args: [holder, SELF_DEMO, BigInt(node), 1n, "0x"] });
+    await send(holder, ASI_CONTRACTS.nameWrapper, toDemo);
+    const v = await asi.getHumanProof(NAME, opts);
+    expect(v).toMatchObject({ verified: true, reason: "human-verified", agentId: "5" });
+    expect(v.proofExpiresAt! > BigInt(Math.floor(Date.now() / 1000))).toBe(true);
+
+    // Sold on: the record stays, the soulbound proof doesn't move, so the badge drops.
+    const toStranger = encodeFunctionData({ abi: xfer, functionName: "safeTransferFrom", args: [SELF_DEMO, STRANGER, BigInt(node), 1n, "0x"] });
+    await send(SELF_DEMO, ASI_CONTRACTS.nameWrapper, toStranger);
+    expect((await asi.getHumanProof(NAME, opts)).reason).toBe("owner-mismatch");
   }, 120_000);
 });

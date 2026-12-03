@@ -4,7 +4,7 @@ import { Arrow, Chip, CodePanel, Kicker } from "@/components/Polish";
 import { CopyButton, NodeRail } from "./DevClient";
 import { GitHubLogo } from "@/components/Logo";
 
-const SDK_VERSION = "0.1.4";
+const SDK_VERSION = "0.1.5";
 const MCP_VERSION = "0.1.3";
 const PAYEE_VERSION = "0.1.0";
 const MPPX_VERSION = "0.2.0";
@@ -66,7 +66,7 @@ export default function Page() {
         <div className="flex min-w-0 flex-col gap-[72px]">
           <section id="sdk" className="flex scroll-mt-24 flex-col gap-[22px]">
             <H meta={`@asi-names/sdk@${SDK_VERSION}`}>SDK</H>
-            <p className={P}>Every lookup is a direct onchain call to the UniversalResolver. Unset records return <span className="mono text-white">null</span>; RPC failures throw, so throttling never reads as &ldquo;no record&rdquo;. Other suffixes like <span className="mono text-white">vitalik.eth</span> are refused, never rewritten.</p>
+            <p className={P}>Every lookup is a direct onchain call to the UniversalResolver. Unset records return <span className="mono text-white">null</span>; RPC failures throw, so throttling never reads as &ldquo;no record&rdquo;. Other suffixes like <span className="mono text-white">vitalik.eth</span> are refused, never rewritten. <span className="mono text-white">getHumanProof</span> is true only while the name links to a <a className="text-accent underline" href="https://docs.self.xyz/docs/agent-id/overview/" target="_blank" rel="noopener noreferrer">Self</a> agent (ENSIP-25), the name&rsquo;s owner holds that agent&rsquo;s soulbound proof on Celo, and the proof is fresh.</p>
             <CodePanel file="npm i @asi-names/sdk viem" context={<CopyButton text="npm i @asi-names/sdk viem" />}>
               <span className="k">import</span> {"{ createAsiClient, registerName }"} <span className="k">from</span> <span className="s">&quot;@asi-names/sdk&quot;</span>;{"\n"}
               <span className="k">const</span> asi = <span className="f">createAsiClient</span>({"{ rpcUrl: process.env.MAINNET_RPC }"});{"\n\n"}
@@ -74,7 +74,8 @@ export default function Page() {
               <span className="k">await</span> asi.<span className="f">getSolanaAddress</span>(<span className="s">&quot;myagent.asi&quot;</span>);              <span className="c">{"// Solana, coin type 501"}</span>{"\n"}
               <span className="k">await</span> asi.<span className="f">getText</span>(<span className="s">&quot;myagent.asi&quot;</span>, <span className="s">&quot;url&quot;</span>);{"\n"}
               <span className="k">await</span> asi.<span className="f">getContenthash</span>(<span className="s">&quot;myagent.asi&quot;</span>);                 <span className="c">{"// ipfs://bafy…"}</span>{"\n"}
-              <span className="k">await</span> asi.<span className="f">getName</span>(<span className="s">&quot;0x…&quot;</span>, {"{ chainId: "}<span className="n">42161</span>{" });            "}<span className="c">{"// verified primary name"}</span>{"\n\n"}
+              <span className="k">await</span> asi.<span className="f">getName</span>(<span className="s">&quot;0x…&quot;</span>, {"{ chainId: "}<span className="n">42161</span>{" });            "}<span className="c">{"// verified primary name"}</span>{"\n"}
+              <span className="k">await</span> asi.<span className="f">getHumanProof</span>(<span className="s">&quot;myagent.asi&quot;</span>);                  <span className="c">{"// passport-verified human (Self)"}</span>{"\n\n"}
               <span className="c">{"// commit → ~60s → register, receipts checked"}</span>{"\n"}
               <span className="k">await</span> <span className="f">registerName</span>(asi, walletClient, {"{ name: "}<span className="s">&quot;myagent&quot;</span>, years: <span className="n">1</span>, token: <span className="s">&quot;USDC&quot;</span>,{"\n"}
               {"  records: { address: "}<span className="s">&quot;0x…&quot;</span>{", solana: "}<span className="s">&quot;AdjY…&quot;</span>{", texts: { url: "}<span className="s">&quot;https://…&quot;</span>{" } } });"}

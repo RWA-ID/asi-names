@@ -405,6 +405,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-03 | `@asi-names/mcp` 0.1.3 published and deployed: `records.solana` on registration and `prepare_set_records`, `solana_address` in `resolve` | `mcp/` |
 | 2026-12-03 | `payee-py/`: the payee check in Python, identical verdicts to `@asi-names/payee` on 9 live mainnet cases; CI on Python 3.10-3.13 (3.9 tested locally) | `payee-py/` |
 | 2026-12-03 | `asi-names-payee` 0.1.0 published to PyPI | `payee-py/` |
+| 2026-12-03 | `@asi-names/sdk` 0.1.5: proof of human (`getHumanProof`, Self Agent ID on Celo via an ENSIP-25 link, owner must hold the soulbound proof); "Verified human" badge on name pages | `sdk/`, `web/` |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 

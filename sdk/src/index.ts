@@ -9,6 +9,8 @@ export {
   erc7930Address,
 } from "./agent.js";
 export type { AgentRegistration } from "./agent.js";
+export { SELF_AGENT_REGISTRIES, checkHumanProof, selfAgentLinkKey, selfAgentLinkTexts } from "./human.js";
+export type { HumanProof, HumanProofDeps, HumanProofOptions, HumanProofReason, SelfNetwork } from "./human.js";
 export { registerName } from "./register.js";
 export type { RegisterProgress } from "./register.js";
 export {

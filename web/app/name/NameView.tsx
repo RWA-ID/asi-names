@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useWallet } from "@/lib/wallet";
 import { useAppKit } from "@reown/appkit/react";
 import { getAddress, isAddress, type Address } from "viem";
-import { namehash, type PaymentToken, type Records } from "@asi-names/sdk";
+import { namehash, type HumanProof, type PaymentToken, type Records } from "@asi-names/sdk";
 import { asi, C, resolverStep, shortAddr } from "@/lib/asi";
 import { useSteps } from "@/lib/tx";
 import { Steps } from "@/components/Steps";
@@ -36,6 +36,7 @@ export function NameView() {
   const [primary, setPrimary] = useState<string | null>(null);
   const [renewPrice, setRenewPrice] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [human, setHuman] = useState<HumanProof | null>(null);
   const { run, steps, busy, reset } = useSteps();
 
   const load = useCallback(async () => {
@@ -63,6 +64,15 @@ export function NameView() {
     asi.getName(address).then((n) => { if (live) setPrimary(n); }).catch(() => {});
     return () => { live = false; };
   }, [address, msg]);
+  // Proof of human (Self Agent ID on Celo mainnet). Loaded on its own so a slow Celo read never
+  // holds up the page; shown only when verified is exactly true.
+  useEffect(() => {
+    setHuman(null);
+    if (!name) return;
+    let live = true;
+    asi.getHumanProof(name).then((h) => { if (live) setHuman(h); }).catch(() => {});
+    return () => { live = false; };
+  }, [name, msg]);
   useEffect(() => {
     if (!name) return;
     asi.getPrice(name, { token: "USDC" }).then((p) => setRenewPrice(`$${(Number(p.base) / 1e6).toFixed(2)}`)).catch(() => {});
@@ -137,6 +147,12 @@ export function NameView() {
               <Chip>{info.wrapped ? "WRAPPED · ERC-1155" : "UNWRAPPED · ERC-721"}</Chip>
               <Chip variant={info.expires && info.expires < Date.now() / 1000 + 30 * 86400 ? "warn" : "muted"}>{info.expires ? `EXPIRES ${fmtLong(info.expires)}` : "EXPIRY SET BY PARENT"}</Chip>
               {mine && <Chip variant="ok">YOU OWN THIS</Chip>}
+              {human?.verified === true && (
+                <a href="https://docs.self.xyz/docs/agent-id/overview/" target="_blank" rel="noopener noreferrer"
+                  title={`Proof of human by Self Agent ID (agent ${human.agentId} on Celo)${human.proofExpiresAt ? `, valid until ${fmtLong(Number(human.proofExpiresAt))}` : ""}. Its owner holds the proof.`}>
+                  <Chip variant="ok">VERIFIED HUMAN · SELF</Chip>
+                </a>
+              )}
             </div>
           )}
         </div>

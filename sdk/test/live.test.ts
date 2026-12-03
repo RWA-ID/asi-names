@@ -30,4 +30,11 @@ describe.runIf(process.env.LIVE)("live mainnet", () => {
     expect(await asi.getAddress("zz-sdk-live-check-7731.asi")).toBeNull();
     expect(await asi.getName("0x209693Bc6afc0C5328bA36FaF03C514EF312287C")).toBeNull();
   });
+  it("proof of human: test.asi has no Self agent on Celo mainnet; Self's demo agent 5 (Sepolia) is not linked to it", async () => {
+    const main = await asi.getHumanProof("test.asi");
+    expect(main).toMatchObject({ verified: false, reason: "no-agent", owner: "0x924F200B13B25Eef95022a8903CB428cF6371124" });
+    const demo = await asi.getHumanProof("test.asi", { network: "celo-sepolia", agentId: 5 });
+    expect(demo).toMatchObject({ verified: false, reason: "not-linked", agentId: "5" });
+    expect((await asi.getHumanProof("zz-sdk-live-check-7731.asi")).reason).toBe("not-registered");
+  });
 });
