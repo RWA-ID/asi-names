@@ -403,7 +403,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-03 | A Privy agent wallet registers `test.asi` (wrapped, EVM + Solana records) and sets its `org.x402.origins`; x402 payee demo live at test.asinames.xyz | `demo-endpoint/` |
 | 2026-12-03 | `@asi-names/sdk` 0.1.4 published: Solana records (`records.solana`, `getSolanaAddress`) | `sdk/` |
 | 2026-12-03 | `@asi-names/mcp` 0.1.3 published and deployed: `records.solana` on registration and `prepare_set_records`, `solana_address` in `resolve` | `mcp/` |
-| 2026-12-03 | `payee-py/`: the payee check in Python, identical verdicts to `@asi-names/payee` on 9 live mainnet cases; CI on Python 3.9, 3.11, 3.12 | `payee-py/` |
+| 2026-12-03 | `payee-py/`: the payee check in Python, identical verdicts to `@asi-names/payee` on 9 live mainnet cases; CI on Python 3.10-3.13 (3.9 tested locally) | `payee-py/` |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 

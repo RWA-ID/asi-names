@@ -74,8 +74,9 @@ jobs:
     name: payee-py (Python ${{ matrix.python }}, unit tests)
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        python: ["3.9", "3.11", "3.12"]
+        python: ["3.10", "3.11", "3.12", "3.13"]
     defaults:
       run:
         working-directory: payee-py
