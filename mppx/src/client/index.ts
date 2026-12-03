@@ -47,3 +47,5 @@ export declare namespace prover {
     readonly scope: Identity.Prover['scope']
   }
 }
+
+export { payeeCheck, PayeeRefused, type OnChallenge, type PayeeRoot } from './payeeCheck.js'

@@ -1,7 +1,7 @@
 {
   "name": "@asi-names/mppx",
-  "version": "0.1.0",
-  "description": ".asi name identity for mppx (Machine Payments Protocol): an agent signs requests and pays as its .asi name.",
+  "version": "0.2.0",
+  "description": ".asi name identity for mppx (Machine Payments Protocol): an agent signs requests and pays as its .asi name, and refuses to pay a payee whose .asi or .eth name does not hold.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -15,17 +15,19 @@
   "files": [
     "dist",
     "src",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "sideEffects": false,
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/unit.test.mjs",
+    "test": "npm run build && node --test test/unit.test.mjs test/payee.test.mjs",
     "test:live": "npm run build && node --test test/live.test.mjs",
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@asi-names/payee": "^0.1.0"
+    "@asi-names/payee": "^0.1.0",
+    "@x402identity/payee": "^0.4.1"
   },
   "peerDependencies": {
     "mppx": ">=0.22.4 <0.23.0",
@@ -44,7 +46,10 @@
     "tempo",
     "identity",
     "ai-agents",
-    "payments"
+    "payments",
+    "x402",
+    "payee-name",
+    "ens"
   ],
   "repository": {
     "type": "git",
