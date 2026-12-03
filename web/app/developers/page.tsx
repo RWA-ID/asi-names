@@ -7,7 +7,7 @@ import { GitHubLogo } from "@/components/Logo";
 const SDK_VERSION = "0.1.3";
 const MCP_VERSION = "0.1.2";
 const PAYEE_VERSION = "0.1.0";
-const MPPX_VERSION = "0.1.0";
+const MPPX_VERSION = "0.2.0";
 import { ASI_CONTRACTS } from "@asi-names/sdk";
 import { SITE } from "@/lib/site";
 
@@ -119,18 +119,18 @@ export default function Page() {
               <span className="c">{"// seller: two records on the name, then one line in the 402"}</span>{"\n"}
               <span className="c">{"//   text  org.x402.origins = \"https://api.example.com\""}</span>{"\n"}
               <span className="c">{"//   addr  default EVM      = your payTo"}</span>{"\n"}
-              {"extensions: { "}<span className="s">&quot;payee-name&quot;</span>{": { info: { name: "}<span className="s">&quot;pay.myagent.asi&quot;</span>{" } } }"}{"\n\n"}
+              {"extensions: { "}<span className="s">&quot;payee-name&quot;</span>{": { info: { name: "}<span className="s">&quot;pay.myagent.asi&quot;</span>{" }, schema: { … } } }"}{"\n\n"}
               <span className="c">{"// client: check before paying"}</span>{"\n"}
               <span className="k">import</span> {"{ verifyAsiPayee }"} <span className="k">from</span> <span className="s">&quot;@asi-names/payee&quot;</span>;{"\n"}
               <span className="k">const</span> [v] = <span className="k">await</span> <span className="f">verifyAsiPayee</span>(paymentRequired, <span className="s">&quot;https://api.example.com&quot;</span>, mainnetClient);{"\n"}
               <span className="c">{"// { verdict: true, reason: \"payee-bound\", matched_by: \"addr\", expires_at: \"…\" }"}</span>
             </CodePanel>
-            <p className={P}>Pass the origin your client actually connected to, never the 402&rsquo;s own <span className="mono text-white">resource.url</span>. The rules come from the <a className="text-accent hover:text-white" href="https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md" target="_blank" rel="noopener noreferrer">payee-name spec</a> through <span className="mono text-white">@x402identity/payee</span>, which verifies .eth names the same way. This package supplies the .asi contracts.</p>
+            <p className={P}>Pass the origin your client actually connected to, never the 402&rsquo;s own <span className="mono text-white">resource.url</span>. Send the extension with its <span className="mono text-white">schema</span>, as the spec&rsquo;s example does: x402 v2 clients such as mppx drop an extension that has only <span className="mono text-white">info</span>. On mppx, use <a className="text-accent hover:text-white" href="#mppx">payeeCheck</a> below. The rules come from the <a className="text-accent hover:text-white" href="https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md" target="_blank" rel="noopener noreferrer">payee-name spec</a> through <span className="mono text-white">@x402identity/payee</span>, which verifies .eth names the same way. This package supplies the .asi contracts.</p>
           </section>
 
           <section id="mppx" className="flex scroll-mt-24 flex-col gap-[22px]">
             <H meta={`@asi-names/mppx@${MPPX_VERSION} · Tempo`}>MPP identity · <span className="text-accent">mppx</span></H>
-            <p className={P}>For APIs built on <a className="text-accent hover:text-white" href="https://github.com/wevm/mppx" target="_blank" rel="noopener noreferrer">mppx</a>, the Machine Payments Protocol SDK. An agent signs each request as its .asi name, and pays as it. The server checks that the name is registered, not expired and points at the wallet that signed or paid. It works like mppx&rsquo;s built-in ERC-8004 module, using a name in place of an agent ID. A Tempo charge from the name&rsquo;s wallet counts as proof by itself.</p>
+            <p className={P}>For APIs built on <a className="text-accent hover:text-white" href="https://github.com/wevm/mppx" target="_blank" rel="noopener noreferrer">mppx</a>, the Machine Payments Protocol SDK. An agent signs each request as its .asi name, and pays as it. The server checks that the name is registered, not expired and points at the wallet that signed or paid. It works like mppx&rsquo;s built-in ERC-8004 module, using a name in place of an agent ID. A Tempo charge from the name&rsquo;s wallet counts as proof by itself. In the other direction, <span className="mono text-white">payeeCheck</span> lets an mppx client refuse to pay a 402 whose .asi or .eth payee name doesn&rsquo;t hold.</p>
             <CodePanel file="npm i @asi-names/mppx mppx viem" context={<CopyButton text="npm i @asi-names/mppx mppx viem" />}>
               <span className="k">import</span> * <span className="k">as</span> Asi <span className="k">from</span> <span className="s">&quot;@asi-names/mppx&quot;</span>;{"\n\n"}
               <span className="c">{"// server"}</span>{"\n"}
@@ -138,9 +138,13 @@ export default function Page() {
               mppx.<span className="f">charge</span>({"{ amount: "}<span className="s">&quot;0.01&quot;</span>{", identity: { request: [names.verifier], payment: names.paymentCheck } });"}{"\n\n"}
               <span className="c">{"// agent"}</span>{"\n"}
               Asi.Client.<span className="f">prover</span>({"{ account, name: "}<span className="s">&quot;myagent.asi&quot;</span>{", scope: ["}<span className="s">&quot;https://api.example&quot;</span>{"] });"}{"\n"}
-              <span className="c">{"// → { name, wallet, expiresAt, parentCanControl } on the verified request"}</span>
+              <span className="c">{"// → { name, wallet, expiresAt, parentCanControl } on the verified request"}</span>{"\n\n"}
+              <span className="c">{"// agent: check who it pays (x402 payee-name, .asi or .eth)"}</span>{"\n"}
+              <span className="k">const</span> payee = Asi.Client.<span className="f">payeeCheck</span>({"{ client: mainnetClient });"}{"\n"}
+              <span className="k">const</span> mppx = Mppx.<span className="f">create</span>({"{ methods: [evm({ account })], onChallenge: payee.onChallenge });"}{"\n"}
+              payee.<span className="f">attach</span>(mppx);  <span className="c">{"// declines, unsigned, if the name lacks this origin or payTo"}</span>
             </CodePanel>
-            <p className={P}>The wallet is the name&rsquo;s address for the payment chain. If it has none, its default EVM address applies, so one record covers Tempo too. Names that aren&rsquo;t normalized are refused, so lookalikes fail. If the RPC fails, the server answers 503, never &ldquo;no such name&rdquo;.</p>
+            <p className={P}>The wallet is the name&rsquo;s address for the payment chain. If it has none, its default EVM address applies, so one record covers Tempo too. Names that aren&rsquo;t normalized are refused, so lookalikes fail. If the RPC fails, the server answers 503, never &ldquo;no such name&rdquo;. <span className="mono text-white">payeeCheck</span> reads the origin from the 402 response itself, and fails closed: an expired name, an unreadable chain or a missing <span className="mono text-white">attach</span> means no payment.</p>
           </section>
 
           <section id="resolve" className="flex scroll-mt-24 flex-col gap-[22px]">
