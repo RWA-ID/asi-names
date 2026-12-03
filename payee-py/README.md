@@ -4,13 +4,17 @@ Check an x402 payee against its `.asi` name before paying. The name's records on
 list the origins the payee serves from (`org.x402.origins`) and where it gets paid (its address
 records, or `org.x402.payto`). A payment goes ahead only if both match.
 
-This is the Python port of [`@asi-names/payee`](../payee). Its verdicts are identical: same steps,
+This is the Python port of [`@asi-names/payee`](https://github.com/RWA-ID/asi-names/tree/main/payee). Its verdicts are identical: same steps,
 reason codes and fields, checked field by field against the TypeScript package on live mainnet.
 
 - Depends on `pycryptodome` (keccak) and `ens-normalize` (ENSIP-15). Chain reads use plain
   JSON-RPC from the standard library.
 - Read-only `eth_call`s to Ethereum mainnet. No keys, no gateway, no CCIP-Read.
 - Python 3.9+.
+
+```bash
+pip install asi-names-payee
+```
 
 ## Two ways to use it
 

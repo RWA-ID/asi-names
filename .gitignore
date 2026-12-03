@@ -19,3 +19,4 @@ payee-py/.venv/
 payee-py/**/__pycache__/
 payee-py/.pytest_cache/
 payee-py/src/*.egg-info/
+payee-py/dist/
