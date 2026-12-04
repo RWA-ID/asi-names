@@ -19,7 +19,7 @@
   "ASIDNSClaim": "0xe78eC9D71AB25A62821Ae2f6473f4F628ED3afC0",
   "sunriseEnd": 1801093247,
   "tldLocked": true,
-  "reserved": 282,
+  "reserved": 283,
   "StaticMetadataService": "0xe5bbEb3bEF9a849D24A644421ace49ca440505Af",
   "compiler": {
     "solc": "0.8.26",
@@ -71,6 +71,13 @@
       "file": "deployments/safe-batch-09-wrap-chain-alliance.json",
       "what": "wrap chain + alliance to the Safe with the PublicResolver (card art)",
       "executed": "2026-12-02",
+      "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-11-reserve-turnkey.json",
+      "what": "reserve turnkey (turnkey.com, DNSSEC-signed)",
+      "executed": "2026-12-04",
+      "tx": "0x93581f4b365efbc8b62ffdf14b9e5aef81eecb2759bc71aa6e35fea3009639ff",
       "verified": true
     }
   ],

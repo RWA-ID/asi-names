@@ -255,7 +255,7 @@ ERC-721 collection have no `tokenURI` and stay blank.
 
 ## Trademark sunrise (DNSSEC claims)
 
-- Until **2027-01-27** (`sunriseEnd = 1801093247`), 282 brand labels are held by `ASIDNSClaim` (161 at launch + 107 web3 and payments brands in Safe batch 06 + x, spacex, grok in batch 07 + 11 ASI Alliance labels in batch 08). Each
+- Until **2027-01-27** (`sunriseEnd = 1801093247`), 283 brand labels are held by `ASIDNSClaim` (161 at launch + 107 web3 and payments brands in Safe batch 06 + x, spacex, grok in batch 07 + 11 ASI Alliance labels in batch 08 + turnkey in batch 11). Each
   is tied to one DNS domain (list: [`reserve/brands.csv`](reserve/brands.csv), DNSSEC status:
   [`reserve/status.csv`](reserve/status.csv)).
 - **To claim:** on a DNSSEC-signed domain, publish `_asi.<domain> TXT "a=0x<owner>"`, then call
@@ -376,7 +376,7 @@ test/
   DNSSECFork.t.sol     live DNSSEC proofs vs ours / ENS's oracle (fork)
   WrappedFork.t.sol    live register + wrap + renew against mainnet state (fork)
 deployments/           mainnet.json + Safe Transaction Builder batches 01-10
-reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 282), web3-batch06.csv
+reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 283), web3-batch06.csv
 sdk/  mcp/  mppx/  payee/  payee-py/  web/  redirect/  demo-endpoint/  tools/
 ```
 
@@ -445,6 +445,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-03 | `asi-names-payee` 0.1.0 published to PyPI | `payee-py/` |
 | 2026-12-03 | `@asi-names/sdk` 0.1.5: proof of human (`getHumanProof`, Self Agent ID on Celo via an ENSIP-25 link, owner must hold the soulbound proof); "Verified human" badge on name pages | `sdk/`, `web/` |
 | 2026-12-04 | Proof of human, round 2: owner "Proof of human" panel (link a Self agent, or start Self's passport flow), `/humans/` directory, MCP `verify_human` + `list_human_names` + `records.self_agent` (0.1.4), sdk 0.1.6 finds linked-mode agents from the link record's history, payee `human` option (`@asi-names/payee` 0.2.0, `asi-names-payee` 0.2.0). Tested live: test.asi ↔ Self testnet agent 114 (mock passport) | `sdk/`, `mcp/`, `payee/`, `payee-py/`, `web/` |
+| 2026-12-04 | Safe batch 11: reserve `turnkey` for turnkey.com (283 total) | [`deployments/safe-batch-11-…`](deployments/safe-batch-11-reserve-turnkey.json) |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 
