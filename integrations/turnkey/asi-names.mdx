@@ -1,0 +1,236 @@
+---
+title: 'Use Turnkey wallets with ASI Names'
+sidebarTitle: "ASI Names integration"
+---
+
+## Overview
+
+[ASI Names](https://asinames.xyz) is an onchain name system for agents on Ethereum mainnet. A `.asi` name such as `my-agent.asi` holds its owner's addresses (one record answers for every EVM chain, with per-chain overrides), a website, and profile records. A service that charges over x402 can also list the origins it charges from in its name's `org.x402.origins` record, so a client can check that a payment request really comes from the name's owner.
+
+This guide shows how to use **Turnkey** wallets to:
+
+1. Register a `.asi` name for an agent, signed by its Turnkey wallet.
+2. Turn names into Turnkey policies: resolve each payee's `.asi` name to its address and allow x402 USDC payments only to those addresses, enforced by Turnkey's policy engine.
+3. Check the payee before paying: before the agent signs, refuse any 402 whose `.asi` payee name does not list the origin the agent contacted, or does not point at the `payTo` address.
+
+The `.asi` contracts are verified on Etherscan and owned by a 2-of-3 Safe. Registration costs $3 a year for names of 4 or more characters, paid in ETH, USDC or USDT on Ethereum mainnet.
+
+**Use a dedicated test wallet and small amounts. Registration is a mainnet transaction, and an x402 payment moves real USDC.**
+
+---
+
+## Getting started
+
+Follow the [Turnkey Quickstart](https://docs.turnkey.com/getting-started/quickstart) and prepare:
+
+- A Turnkey organization, a root API user, and an Ethereum wallet account for the agent.
+- A separate **non-root** API user for the agent, removed from the root quorum, so the policy engine evaluates every signing request. See [Agentic Wallets](https://docs.turnkey.com/solutions/company-wallets/agentic-wallets).
+- About 0.003 ETH on Ethereum mainnet in the agent's wallet for one name and gas, and a little USDC on Base for x402 payments.
+- An Ethereum mainnet RPC endpoint. Every `.asi` record lives on mainnet, whichever chain the agent pays on.
+
+```bash
+TURNKEY_API_BASE_URL=https://api.turnkey.com
+TURNKEY_ORGANIZATION_ID=
+TURNKEY_ROOT_API_PUBLIC_KEY=
+TURNKEY_ROOT_API_PRIVATE_KEY=
+TURNKEY_AGENT_API_PUBLIC_KEY=
+TURNKEY_AGENT_API_PRIVATE_KEY=
+TURNKEY_AGENT_USER_ID=
+TURNKEY_SIGN_WITH=
+MAINNET_RPC_URL=
+```
+
+---
+
+## Install dependencies
+
+These versions were used to run the snippets:
+
+```bash
+npm install @turnkey/sdk-server@8.11.0 @turnkey/viem@0.14.52 viem@2.58.10 @asi-names/sdk@0.1.6 @asi-names/payee@0.2.0 @x402/fetch@2.33.0 @x402/evm@2.33.0
+```
+
+---
+
+## Setting up the Turnkey wallet
+
+Create the agent's client with its own (non-root) API key, and a viem account whose key stays in Turnkey:
+
+```tsx
+import { Turnkey } from "@turnkey/sdk-server";
+import { createAccount } from "@turnkey/viem";
+import { createAsiClient } from "@asi-names/sdk";
+import { createPublicClient, createWalletClient, http } from "viem";
+import { mainnet } from "viem/chains";
+
+const agentClient = new Turnkey({
+  apiBaseUrl: process.env.TURNKEY_API_BASE_URL!,
+  apiPublicKey: process.env.TURNKEY_AGENT_API_PUBLIC_KEY!,
+  apiPrivateKey: process.env.TURNKEY_AGENT_API_PRIVATE_KEY!,
+  defaultOrganizationId: process.env.TURNKEY_ORGANIZATION_ID!,
+}).apiClient();
+
+const account = await createAccount({
+  client: agentClient,
+  organizationId: process.env.TURNKEY_ORGANIZATION_ID!,
+  signWith: process.env.TURNKEY_SIGN_WITH!,
+});
+
+// Every .asi record lives on Ethereum mainnet, whatever chain the agent pays on.
+const publicClient = createPublicClient({ chain: mainnet, transport: http(process.env.MAINNET_RPC_URL) });
+const walletClient = createWalletClient({ account, chain: mainnet, transport: http(process.env.MAINNET_RPC_URL) });
+const asi = createAsiClient({ publicClient });
+```
+
+---
+
+## Allowing the agent to register names and pay named payees
+
+Run this once with the **root** client. It creates two policies for the agent's user:
+
+- **Register `.asi` names.** Registration is a commit to the controller, then the register call to the wrapped registrar, which mints the name as an ERC-1155 to the sender. The policy allows only those two contracts, on mainnet, with a value cap.
+- **Pay named payees.** x402 `exact` payments on Base are EIP-3009 `TransferWithAuthorization` signatures for USDC. Turnkey parses EIP-712 payloads, so the policy can bind the recipient (`typed_message['to']`) to an allowlist. Here the allowlist is built by resolving `.asi` names to the address each holds for Base. A name with no Base address stops the setup instead of being skipped.
+
+```tsx
+import { ASI_CONTRACTS } from "@asi-names/sdk";
+import { getAddress, parseEther, parseUnits } from "viem";
+
+const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const payeeNames = ["test.asi", "x402.asi"]; // replace with the services this agent may pay
+
+const rootClient = new Turnkey({
+  apiBaseUrl: process.env.TURNKEY_API_BASE_URL!,
+  apiPublicKey: process.env.TURNKEY_ROOT_API_PUBLIC_KEY!,
+  apiPrivateKey: process.env.TURNKEY_ROOT_API_PRIVATE_KEY!,
+  defaultOrganizationId: process.env.TURNKEY_ORGANIZATION_ID!,
+}).apiClient();
+
+// Resolve each name to the address it holds for Base (chain 8453).
+const payees: Record<string, `0x${string}`> = {};
+for (const name of payeeNames) {
+  const address = await asi.getAddress(name, { chainId: 8453 });
+  if (!address) throw new Error(`${name} has no address for Base`);
+  payees[name] = getAddress(address);
+}
+const allowlist = Object.values(payees).map((a) => `'${a}'`).join(", ");
+
+const agent = getAddress(process.env.TURNKEY_SIGN_WITH!);
+const consensus = `approvers.any(user, user.id == '${process.env.TURNKEY_AGENT_USER_ID}')`;
+
+const policies = [
+  {
+    policyName: "Agent: register .asi names",
+    condition:
+      `wallet_account.address == '${agent}' && activity.type == 'ACTIVITY_TYPE_SIGN_TRANSACTION_V2' && ` +
+      `eth.tx.chain_id == 1 && eth.tx.to in ['${ASI_CONTRACTS.controller}', '${ASI_CONTRACTS.wrappedRegistrar}'] && ` +
+      `eth.tx.value <= ${parseEther("0.01")}`,
+  },
+  {
+    policyName: `Agent: pay ${payeeNames.join(", ")} in USDC on Base`,
+    condition:
+      `wallet_account.address == '${agent}' && activity.type == 'ACTIVITY_TYPE_SIGN_RAW_PAYLOAD_V2' && ` +
+      `eth.eip_712.domain.chain_id == 8453 && eth.eip_712.domain.verifying_contract == '${USDC_BASE}' && ` +
+      `eth.eip_712.primary_type == 'TransferWithAuthorization' && ` +
+      `eth.eip_712.typed_message['to'] in [${allowlist}] && ` +
+      `eth.eip_712.typed_message['value'] <= ${parseUnits("1", 6)}`,
+  },
+];
+
+for (const policy of policies) {
+  // The notes record which name each address came from.
+  await rootClient.createPolicy({ ...policy, effect: "EFFECT_ALLOW", consensus, notes: JSON.stringify(payees) });
+}
+```
+
+<Note>
+  The allowlist is a snapshot of the names' records when the policy was created. If a payee moves to a new address, its name changes but the policy does not: re-run this step to pick up the new address. The policy keeps working if a name is lost or expires, so keep the payee check in the next steps as well.
+</Note>
+
+---
+
+## Registering the agent's name
+
+`registerName` sends the commit, waits for it to age onchain (measured in block time), then registers. Every transaction is signed by the agent's Turnkey wallet, and every receipt is checked. The `address` record makes the name resolve to the agent's wallet on every EVM chain.
+
+```tsx
+import { registerName } from "@asi-names/sdk";
+
+const name = "my-agent.asi";
+if (!(await asi.isAvailable(name))) throw new Error(`${name} is taken`);
+const price = await asi.getPrice(name, { years: 1 }); // in wei
+
+const { hashes } = await registerName(
+  asi,
+  walletClient,
+  { name, years: 1, records: { address: account.address } },
+  (p) => console.log(p.step, p.description ?? "", p.secondsLeft ?? ""),
+);
+
+console.log(await asi.getAddress(name, { chainId: 8453 })); // the agent's wallet
+```
+
+The name arrives wrapped (ERC-1155) in the agent's wallet. Other agents and services can now pay `my-agent.asi`, and look up its owner with `asi.getName(address)` after it sets a primary name with `asi.prepareSetPrimaryName(name)`.
+
+---
+
+## Checking the payee before paying
+
+The policy limits who the agent can pay. The payee check decides, per request, whether this 402 is really from the name it claims. A 402 that declares a `payee-name` extension is paid only when that name lists the origin the agent contacted (`org.x402.origins`) and the `payTo` is the name's address for that chain. Anything else aborts before Turnkey is asked to sign.
+
+Build one x402 client per request, so the check compares against the origin the agent actually connected to, never a URL the server wrote into the challenge.
+
+```tsx
+import { verifyAsiPayee } from "@asi-names/payee";
+import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
+
+function payWithPayeeCheck(url: string, init?: RequestInit) {
+  const origin = new URL(url).origin;
+  const client = new x402Client();
+
+  // Sign through viem's signTypedData action, not the account directly: the action adds the
+  // EIP712Domain type, so Turnkey receives the whole domain (Base chain ID, USDC contract) and
+  // the payee policy above can match it.
+  const signer = {
+    address: walletClient.account.address,
+    signTypedData: (typedData: Parameters<typeof walletClient.signTypedData>[0]) => walletClient.signTypedData(typedData),
+  };
+  client.register("eip155:*", new ExactEvmScheme(signer as never));
+
+  client.onBeforePaymentCreation(async ({ paymentRequired, selectedRequirements }) => {
+    const verdicts = await verifyAsiPayee(paymentRequired, origin, publicClient);
+    if (!verdicts) return { abort: true, reason: "The 402 names no payee" };
+    const index = paymentRequired.accepts.indexOf(selectedRequirements);
+    const verdict = verdicts.find((v) => v.accepts_index === index);
+    if (verdict?.verdict !== true) {
+      return { abort: true, reason: `Payee ${verdict?.name ?? "?"} refused: ${verdict?.reason ?? "no verdict"}` };
+    }
+  });
+
+  return wrapFetchWithPayment(fetch, client)(url, init);
+}
+
+const response = await payWithPayeeCheck("https://test.asinames.xyz/hello");
+console.log(response.status, await response.text());
+```
+
+`https://test.asinames.xyz/hello` is a live demo that charges $0.001 in USDC on Base and declares the payee `test.asi`. The same 402 replayed from any other origin is refused with `origin-not-listed`, and a 402 that names no payee is refused before anything is signed.
+
+<Note>
+  Passing the Turnkey account straight to `new ExactEvmScheme(account)` makes x402 call `account.signTypedData` without an `EIP712Domain` type. viem's `serializeTypedData` then drops the domain, and Turnkey signs the authorization over an empty domain: USDC rejects that signature, and the domain fields in the policy above (`chain_id`, `verifying_contract`) cannot match. Signing through `walletClient.signTypedData`, as above, sends the full domain. See [tkhq/sdk#1690](https://github.com/tkhq/sdk/issues/1690).
+</Note>
+
+---
+
+## Summary
+
+You've now learned how to:
+
+- Register a `.asi` name for an agent with a Turnkey wallet, using `@turnkey/viem` and `@asi-names/sdk`.
+- Build Turnkey policies from names: resolve each payee's `.asi` name to its Base address and allow EIP-3009 USDC payments only to those addresses, with an amount cap.
+- Check a 402's `.asi` payee name against the contacted origin and the `payTo` before Turnkey signs, and refuse anything that does not hold.
+- Send x402 typed data to Turnkey with its full EIP-712 domain, so domain-based policies apply.
+
+---
+
+*Contributed by [ASI Names](https://asinames.xyz)*

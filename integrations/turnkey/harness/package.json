@@ -1,0 +1,1 @@
+{"name":"asi-turnkey-harness","private":true,"type":"module","dependencies":{"@asi-names/mppx":"^0.2.0","@asi-names/payee":"^0.2.0","@asi-names/sdk":"^0.1.6","@turnkey/sdk-server":"^8.11.0","@turnkey/viem":"^0.14.52","@x402/core":"^2.33.0","@x402/evm":"^2.33.0","@x402/fetch":"^2.33.0","mppx":"^0.22.4","tsx":"^4.23.15","viem":"^2.58.10"}}
