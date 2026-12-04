@@ -406,6 +406,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-03 | `payee-py/`: the payee check in Python, identical verdicts to `@asi-names/payee` on 9 live mainnet cases; CI on Python 3.10-3.13 (3.9 tested locally) | `payee-py/` |
 | 2026-12-03 | `asi-names-payee` 0.1.0 published to PyPI | `payee-py/` |
 | 2026-12-03 | `@asi-names/sdk` 0.1.5: proof of human (`getHumanProof`, Self Agent ID on Celo via an ENSIP-25 link, owner must hold the soulbound proof); "Verified human" badge on name pages | `sdk/`, `web/` |
+| 2026-12-04 | Proof of human, round 2: owner "Proof of human" panel (link a Self agent, or start Self's passport flow), `/humans/` directory, MCP `verify_human` + `list_human_names` + `records.self_agent` (0.1.4), sdk 0.1.6 finds linked-mode agents from the link record's history, payee `human` option (`@asi-names/payee` 0.2.0, `asi-names-payee` 0.2.0). Tested live: test.asi ↔ Self testnet agent 114 (mock passport) | `sdk/`, `mcp/`, `payee/`, `payee-py/`, `web/` |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 

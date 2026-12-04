@@ -1,6 +1,7 @@
 import { getAddress, labelhash, namehash, zeroAddress, type Address, type PublicClient } from "viem";
 import {
   verifyPayee,
+  declaredName,
   nullIfUnset,
   isRevert,
   type EnsReader,
@@ -8,7 +9,8 @@ import {
   type PayeeVerdict,
   type PaymentRequiredLike,
 } from "@x402identity/payee";
-import { payeeCheck, type PayeeCheckOptions } from "@x402identity/payee/priors";
+import { payeeCheck, PayeeRefused, type PayeeCheckOptions } from "@x402identity/payee/priors";
+import { createAsiClient, type HumanProof, type HumanProofOptions } from "@asi-names/sdk";
 
 /** Live .asi contracts on Ethereum mainnet (chain 1). All owned by the ASI Safe. */
 export const ASI_REGISTRY = getAddress("0x0B37f0F4f16d495449a1B276d0e49a7b47778a61");
@@ -114,13 +116,44 @@ export function asiReader(client: PublicClient): EnsReader {
  *          not declare `payee-name`. A name outside .asi gets `unsupported-name`:
  *          verify .eth names with `@x402identity/payee`.
  */
-export function verifyAsiPayee(
+export async function verifyAsiPayee(
   pr: PaymentRequiredLike,
   origin: string,
   source: PublicClient | EnsReader,
-): Promise<PayeeVerdict[] | null> {
+  opts: VerifyAsiPayeeOptions = {},
+): Promise<AsiPayeeVerdict[] | null> {
   const reader = "readContract" in source ? asiReader(source) : source;
-  return verifyPayee(pr, origin, reader, { namespace: ASI_NAMESPACE });
+  const verdicts: AsiPayeeVerdict[] | null = await verifyPayee(pr, origin, reader, { namespace: ASI_NAMESPACE });
+  if (!verdicts || !opts.human) return verdicts;
+  if (!("readContract" in source)) throw new TypeError("verifyAsiPayee: `human` needs a viem PublicClient on mainnet, not a reader");
+  const name = declaredName(pr);
+  if (!name || verdicts[0]?.reason === "unsupported-name") return verdicts;
+  const human = await humanProofOf(source, name, opts.human === true ? {} : opts.human);
+  return verdicts.map((v) => ({ ...v, human }));
+}
+
+export interface VerifyAsiPayeeOptions {
+  /**
+   * Also check whether the payee name is backed by a passport-verified human (Self Agent ID on
+   * Celo; see `getHumanProof` in `@asi-names/sdk`). Adds `human` to every verdict and never
+   * changes `verdict`: whether to require it is the caller's policy. Costs a few Celo reads.
+   */
+  human?: boolean | HumanProofOptions;
+}
+
+/** A payee verdict, plus `human` when it was asked for. */
+export type AsiPayeeVerdict = PayeeVerdict & { human?: HumanProof };
+
+/** Proof of human for a .asi name. A thrown error (bad name, outage) is reported as inconclusive. */
+export async function humanProofOf(client: PublicClient, name: string, opts: HumanProofOptions = {}): Promise<HumanProof> {
+  try {
+    return await createAsiClient({ publicClient: client }).getHumanProof(name, opts);
+  } catch (e) {
+    return {
+      name, verified: "inconclusive", reason: "read-failed", network: opts.network ?? "celo",
+      agentId: null, owner: null, agentOwner: null, proofExpiresAt: null, linkKey: null, detail: (e as Error).message,
+    };
+  }
 }
 
 /**
@@ -129,13 +162,35 @@ export function verifyAsiPayee(
  * client (or a .asi reader) in place of the reader.
  */
 export function asiPayeeCheck(
-  opts: Omit<PayeeCheckOptions, "reader" | "namespace"> & { client: PublicClient } | Omit<PayeeCheckOptions, "namespace">,
+  opts: (Omit<PayeeCheckOptions, "reader" | "namespace"> & { client: PublicClient } | Omit<PayeeCheckOptions, "namespace">) & {
+    /**
+     * Also refuse unless the payee name is backed by a passport-verified human (Self Agent ID).
+     * Implies a declared name is required. Needs `client`. An inconclusive proof follows `inconclusive`.
+     */
+    requireHuman?: boolean | HumanProofOptions;
+  },
 ) {
-  const reader = "client" in opts ? asiReader(opts.client) : opts.reader;
-  return payeeCheck({ ...opts, reader, namespace: ASI_NAMESPACE });
+  const { requireHuman, ...rest } = opts;
+  const reader = "client" in rest ? asiReader(rest.client) : rest.reader;
+  const inner = payeeCheck({ ...rest, reader, namespace: ASI_NAMESPACE });
+  if (!requireHuman) return inner;
+  if (!("client" in rest)) throw new TypeError("asiPayeeCheck: `requireHuman` needs `client` (a viem PublicClient on mainnet)");
+  const client = rest.client;
+  const humanOpts = requireHuman === true ? {} : requireHuman;
+  return async function beforePay(ctx: Parameters<typeof inner>[0]) {
+    await inner(ctx);
+    const name = declaredName({ accepts: [ctx.requirement], extensions: (ctx.extensions ?? undefined) as PaymentRequiredLike["extensions"] });
+    if (!name) throw new PayeeRefused("payee-name: a human-verified payee is required, and the 402 declares no name", null);
+    const h = await humanProofOf(client, name, humanOpts);
+    if (h.verified === true) return;
+    if (h.verified === "inconclusive" && rest.inconclusive === "allow") return;
+    const what = h.verified === false ? "is not a verified human" : "could not be checked for proof of human";
+    throw new PayeeRefused(`payee-name: ${name} ${what} (${h.reason})`, null);
+  };
 }
 
-export { PayeeRefused } from "@x402identity/payee/priors";
+export { PayeeRefused };
+export type { HumanProof, HumanProofOptions } from "@asi-names/sdk";
 
 export {
   declaredName,

@@ -43,3 +43,13 @@ test("live: x402.asi resolves its default EVM address through the .asi Universal
   const [w] = await verifyAsiPayee({ ...pr, accepts: [{ network: "eip155:8453", payTo: PAY }] }, "https://api.example.com", reader);
   assert.equal(w.reason, "payto-not-listed");
 });
+
+test("live: human adds a proof-of-human field and leaves the verdict alone", async () => {
+  const pr = { accepts: [{ network: "eip155:8453", payTo: PAY }], extensions: { "payee-name": { info: { name: "test.asi" } } } };
+  const [v] = await verifyAsiPayee(pr, "https://test.asinames.xyz", client, { human: true });
+  assert.notEqual(v.reason, "resolution-failed", JSON.stringify(v));
+  assert.equal(v.human?.name, "test.asi");
+  assert.equal(v.human?.network, "celo");
+  assert.notEqual(v.human?.verified, true); // no mainnet Self agent for test.asi
+  console.log("test.asi human →", v.human?.reason);
+});

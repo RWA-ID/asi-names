@@ -143,7 +143,9 @@ const h = await asi.getHumanProof("myagent.asi");
 4. The proof exists and is fresh. Self proofs expire.
 
 The agent is found from the name's owner or its address record (Self's simple and wallet-free
-modes). In linked mode the agent key differs from the owner, so pass `{ agentId }`.
+modes), else from the link record itself, through the resolver's `TextChanged` history (Self's
+linked mode, where the agent has its own key). That lookup uses `eth_getLogs` from block
+26,517,023: an RPC that refuses it gives `"inconclusive"`, never `false`. Pass `{ agentId }` to skip it.
 
 | `reason` | `verified` |
 |---|---|

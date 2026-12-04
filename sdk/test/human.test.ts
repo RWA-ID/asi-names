@@ -19,6 +19,8 @@ interface World {
   agentKeys?: Record<string, bigint>; // lowercase address -> agentId
   agents?: Record<string, { owner: Address; has: boolean; fresh: boolean }>;
   failCelo?: boolean;
+  logKeys?: string[]; // text keys in the resolver's history
+  failLogs?: boolean;
 }
 
 function setup(w: World) {
@@ -28,6 +30,10 @@ function setup(w: World) {
     getExpiry: async () => (w.expiry === undefined ? NOW + 1000n : w.expiry),
     getAddress: async () => (w.address === undefined ? OWNER : w.address),
     getText: async (_n, key) => w.texts?.[key] ?? null,
+    textKeysWithPrefix: async (_n, prefix) => {
+      if (w.failLogs) throw new Error("getLogs: block range too large");
+      return (w.logKeys ?? []).filter((k) => k.startsWith(prefix));
+    },
   };
   const celo = {
     readContract: async ({ functionName, args }: { functionName: string; args: readonly unknown[] }) => {
@@ -71,6 +77,18 @@ describe("getHumanProof", () => {
   it("verified: explicit agentId (linked mode: the agent key is not the owner)", async () => {
     const v = await setup({ texts: linked(9), agents: { "9": { owner: OWNER, has: true, fresh: true } } })({ agentId: 9 });
     expect(v.verified).toBe(true);
+  });
+
+  it("verified: linked mode (agent key isn't the owner) found from the link record's history", async () => {
+    const w = { texts: linked(12), logKeys: ["org.x402.origins", selfAgentLinkKey(12), selfAgentLinkKey(3, "celo-sepolia")],
+      agents: { "12": { owner: OWNER, has: true, fresh: true } } };
+    expect(await setup(w)()).toMatchObject({ verified: true, reason: "human-verified", agentId: "12" });
+    // a link that was later removed (record now empty) doesn't count
+    expect((await setup({ ...w, texts: {} })()).reason).toBe("not-linked");
+  });
+
+  it("a failed history scan is inconclusive, not no-agent", async () => {
+    expect(await setup({ failLogs: true })()).toMatchObject({ verified: "inconclusive", reason: "read-failed" });
   });
 
   it("not-registered and name-expired come first", async () => {

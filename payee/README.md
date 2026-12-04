@@ -48,12 +48,32 @@ Then add the extension to your 402 response:
 - **Trust root**: the `.asi` root is owned by the ASI 2-of-3 Safe (`0x5891…945C`), not the ENS DAO. Like ENS, its admin powers cannot take or rewrite a registered name or its records; see [Roles and admin powers](../README.md#roles-and-admin-powers). `.asi` is not a DNS TLD.
 - A name outside `.asi` gets `inconclusive`, `unsupported-name`.
 
+## Proof of human (optional)
+
+A buyer can also ask whether the payee name is backed by a passport-verified human
+([Self Agent ID](https://docs.self.xyz/docs/agent-id/overview/) on Celo, via `getHumanProof` in
+[`@asi-names/sdk`](https://www.npmjs.com/package/@asi-names/sdk)):
+
+```ts
+const [v] = await verifyAsiPayee(pr, origin, client, { human: true });
+v.verdict;          // unchanged: the payee check alone
+v.human?.verified;  // true | false | "inconclusive"
+
+// or refuse unless the payee is a verified human
+createPayer({ beforePay: asiPayeeCheck({ client, requireHuman: true }) });
+```
+
+`human` never changes `verdict`; requiring it is the caller's policy. `requireHuman` refuses a
+payee without a fresh proof, and treats an unreadable proof like `inconclusive`. It costs a few
+reads on Celo, plus an `eth_getLogs` on mainnet when the agent isn't keyed by the owner.
+
 ## API
 
 | Export | |
 |---|---|
-| `verifyAsiPayee(pr, origin, clientOrReader)` | Verdicts for a `.asi` declaration. |
-| `asiPayeeCheck({ client, missing?, inconclusive?, onVerdict? })` | A `beforePay` hook for [`@priors/x402`](https://github.com/priors-agents/priors)'s `createPayer`, the same as `@x402identity/payee/priors`' `payeeCheck` but checking against `.asi`. It throws `PayeeRefused` to refuse a payment. |
+| `verifyAsiPayee(pr, origin, clientOrReader, { human? })` | Verdicts for a `.asi` declaration; with `human`, each also carries the name's proof of human. |
+| `asiPayeeCheck({ client, missing?, inconclusive?, onVerdict?, requireHuman? })` | A `beforePay` hook for [`@priors/x402`](https://github.com/priors-agents/priors)'s `createPayer`, the same as `@x402identity/payee/priors`' `payeeCheck` but checking against `.asi`. It throws `PayeeRefused` to refuse a payment. |
+| `humanProofOf(client, name, opts?)` | The proof of human alone; errors come back as `inconclusive`. |
 | `asiReader(client)` | The `EnsReader` over the `.asi` contracts, for `@x402identity/payee`'s `verifyPayee(pr, origin, reader, { namespace: ASI_NAMESPACE })`. |
 | `ASI_NAMESPACE` | `{ tld: "asi", nameWrapper, gracePeriod }`. |
 | `ASI_REGISTRY`, `ASI_BASE_REGISTRAR`, `ASI_NAME_WRAPPER`, `ASI_UNIVERSAL_RESOLVER`, `ASI_GRACE_PERIOD` | Mainnet constants. |

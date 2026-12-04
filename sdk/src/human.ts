@@ -93,6 +93,11 @@ export interface HumanProofDeps {
   getExpiry(name: string): Promise<bigint | null>;
   getAddress(name: string): Promise<Address | null>;
   getText(name: string, key: string): Promise<string | null>;
+  /**
+   * Every text key ever set on the name that starts with `prefix` (from the resolver's
+   * TextChanged logs). Finds a link whose agent key isn't the owner's (Self's linked mode).
+   */
+  textKeysWithPrefix?(name: string, prefix: string): Promise<string[]>;
 }
 
 /** The ENSIP-25 record key that links a .asi name to a Self agent. */
@@ -152,6 +157,7 @@ export async function checkHumanProof(deps: HumanProofDeps, name: string, opts: 
     if (!owner) return done(false, "not-registered");
 
     // 2. The agent, and the name's opt-in link to it.
+    const prefix = selfAgentLinkKey(0, network).slice(0, -"0]".length);
     const readAgentId = async (key: Address) =>
       celo.readContract({ address: registry, abi: selfRegistryAbi, functionName: "getAgentId", args: [pad(key, { size: 32 })] });
     let candidates: bigint[];
@@ -162,6 +168,17 @@ export async function checkHumanProof(deps: HumanProofDeps, name: string, opts: 
       const keys = [...new Set([owner, addr].filter((a): a is Address => !!a).map((a) => getAddress(a)))];
       const ids = await Promise.all(keys.map(readAgentId));
       candidates = [...new Set(ids.filter((id) => id !== 0n))];
+      // Linked mode: the agent's key is its own address, not the owner's. The link record names
+      // the agent in its key, so find it from the name's record history.
+      let linked = false;
+      for (const id of candidates) if ((await deps.getText(n, selfAgentLinkKey(id, network))) !== null) linked = true;
+      if (!linked && deps.textKeysWithPrefix) {
+        const fromLogs = (await deps.textKeysWithPrefix(n, prefix))
+          .map((k) => k.slice(prefix.length, -1))
+          .filter((id) => /^[0-9]+$/.test(id))
+          .map((id) => BigInt(id));
+        candidates = [...new Set([...fromLogs.reverse(), ...candidates])].filter((id) => id !== 0n);
+      }
     }
     if (!candidates.length) return done(false, "no-agent");
 

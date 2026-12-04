@@ -50,6 +50,24 @@ verdicts = verify_asi_payee(payment_required, request_url, rpc_url)
 
 `acheck_expected_payee` and `averify_asi_payee` are the async versions.
 
+## Proof of human (optional)
+
+Pass `human=True` to also learn whether the payee name is backed by a passport-verified human
+([Self Agent ID](https://docs.self.xyz/docs/agent-id/overview/) on Celo). It never changes
+`verdict`; requiring it is your policy:
+
+```python
+v = check_expected_payee("test.asi", url, "base", pay_to, rpc_url, human=True)
+if v["verdict"] is not True or v["human"]["verified"] is not True:
+    raise PermissionError("refusing to pay")
+```
+
+`check_human(name, rpc_url, network="celo")` returns the proof alone: `verified` (`True`,
+`False` or `"inconclusive"`), `reason` (`human-verified`, `no-agent`, `not-linked`,
+`owner-mismatch`, `proof-expired`, ...), `agent_id`, `owner`, `agent_owner`,
+`proof_expires_at`. `network="celo-sepolia"` checks Self's testnet (mock passports only).
+The same steps and reasons as `getHumanProof` in `@asi-names/sdk`.
+
 ## Verdicts
 
 `verdict` is `True`, `False` or `"inconclusive"`. Pay only on `True`.

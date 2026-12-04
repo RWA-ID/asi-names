@@ -70,3 +70,14 @@ test("asiPayeeCheck: Priors beforePay pays a bound .asi payee and refuses a fore
   await hook(ctx(`${ORIGIN}/v1/x`));
   await assert.rejects(hook(ctx("https://lookalike.example.net/v1/x")), (e) => e instanceof PayeeRefused && e.verdict.reason === "origin-not-listed");
 });
+
+test("human: needs a PublicClient, never a bare reader", async () => {
+  await assert.rejects(verifyAsiPayee(challenge("pay.agent.asi"), ORIGIN, reader(), { human: true }), /PublicClient/);
+  assert.throws(() => asiPayeeCheck({ reader: reader(), requireHuman: true }), /requireHuman/);
+});
+
+test("human: not asked for, no field and no Celo reads", async () => {
+  const [v] = await verifyAsiPayee(challenge("pay.agent.asi"), ORIGIN, reader());
+  assert.equal(v.verdict, true);
+  assert.equal("human" in v, false);
+});

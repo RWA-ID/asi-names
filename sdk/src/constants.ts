@@ -36,3 +36,6 @@ export const COIN_TYPE_SOLANA = 501n;
 
 export const SECONDS_PER_YEAR = 365n * 24n * 60n * 60n;
 export const MIN_REGISTRATION_SECONDS = 28n * 24n * 60n * 60n;
+
+/** First block of the .asi deployment on Ethereum mainnet; log scans start here. */
+export const ASI_START_BLOCK = 26_517_023n;

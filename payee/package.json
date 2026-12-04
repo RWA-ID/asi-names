@@ -1,6 +1,6 @@
 {
   "name": "@asi-names/payee",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Verify the x402 payee-name extension for .asi names: a .asi name binds the origin and payTo of a 402 challenge.",
   "license": "MIT",
   "type": "module",
@@ -25,6 +25,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@asi-names/sdk": "^0.1.5",
     "@x402identity/payee": "^0.4.1"
   },
   "peerDependencies": {

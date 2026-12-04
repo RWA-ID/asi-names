@@ -13,6 +13,8 @@ import { NameCard } from "@/components/NameCard";
 import { OpenSeaLogo } from "@/components/Logo";
 import { normalizeAsiName } from "@asi-names/sdk";
 import { Arrow, Chevron, Chip, CtaButton, Seg, fmtLong } from "@/components/Polish";
+import { humanProof, isTestnet, selfNetworkFromSearch } from "@/lib/self";
+import { HumanPanel } from "./HumanPanel";
 
 const CHAINS: [number, string, string][] = [[1, "Ethereum", "/chains/ethereum.png"], [8453, "Base", "/chains/base.webp"], [42161, "Arbitrum", "/chains/arbitrum.webp"], [10, "Optimism", "/chains/optimism.webp"], [137, "Polygon", "/chains/polygon.webp"], [4663, "Robinhood Chain", "/chains/robinhood.webp"], [4217, "Tempo", "/chains/tempo.png"]];
 const TEXTS: [string, string][] = [["description", "Description"], ["url", "Website"], ["avatar", "Avatar"], ["com.twitter", "X / Twitter"], ["com.github", "GitHub"], ["email", "Email"]];
@@ -25,6 +27,7 @@ type Info = {
 export function NameView() {
   const params = useSearchParams();
   const raw = params.get("n") ?? "";
+  const selfNet = selfNetworkFromSearch(params.get("self"));
   let name: string | null = null, err: string | null = null;
   try { name = raw ? normalizeAsiName(raw) : null; } catch (e) { err = (e as Error).message; }
 
@@ -37,6 +40,7 @@ export function NameView() {
   const [renewPrice, setRenewPrice] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [human, setHuman] = useState<HumanProof | null>(null);
+  const [humanTick, setHumanTick] = useState(0);
   const { run, steps, busy, reset } = useSteps();
 
   const load = useCallback(async () => {
@@ -64,15 +68,15 @@ export function NameView() {
     asi.getName(address).then((n) => { if (live) setPrimary(n); }).catch(() => {});
     return () => { live = false; };
   }, [address, msg]);
-  // Proof of human (Self Agent ID on Celo mainnet). Loaded on its own so a slow Celo read never
-  // holds up the page; shown only when verified is exactly true.
+  // Proof of human (Self Agent ID on Celo mainnet; `?self=testnet` for Self's testnet). Loaded on
+  // its own so a slow Celo read never holds up the page; the badge needs verified === true.
   useEffect(() => {
     setHuman(null);
     if (!name) return;
     let live = true;
-    asi.getHumanProof(name).then((h) => { if (live) setHuman(h); }).catch(() => {});
+    humanProof(name, selfNet).then((h) => { if (live) setHuman(h); }).catch(() => {});
     return () => { live = false; };
-  }, [name, msg]);
+  }, [name, msg, selfNet, humanTick]);
   useEffect(() => {
     if (!name) return;
     asi.getPrice(name, { token: "USDC" }).then((p) => setRenewPrice(`$${(Number(p.base) / 1e6).toFixed(2)}`)).catch(() => {});
@@ -149,8 +153,8 @@ export function NameView() {
               {mine && <Chip variant="ok">YOU OWN THIS</Chip>}
               {human?.verified === true && (
                 <a href="https://docs.self.xyz/docs/agent-id/overview/" target="_blank" rel="noopener noreferrer"
-                  title={`Proof of human by Self Agent ID (agent ${human.agentId} on Celo)${human.proofExpiresAt ? `, valid until ${fmtLong(Number(human.proofExpiresAt))}` : ""}. Its owner holds the proof.`}>
-                  <Chip variant="ok">VERIFIED HUMAN · SELF</Chip>
+                  title={`Proof of human by Self Agent ID (agent ${human.agentId} on ${isTestnet(selfNet) ? "Celo Sepolia, a TEST with a mock passport" : "Celo"})${human.proofExpiresAt ? `, valid until ${fmtLong(Number(human.proofExpiresAt))}` : ""}. Its owner holds the proof.`}>
+                  <Chip variant={isTestnet(selfNet) ? "warn" : "ok"}>{isTestnet(selfNet) ? "VERIFIED HUMAN · SELF TESTNET" : "VERIFIED HUMAN · SELF"}</Chip>
                 </a>
               )}
             </div>
@@ -196,6 +200,10 @@ export function NameView() {
             }, "Records updated.")} />}
             <Steps steps={steps} />
             {msg && <div className="glass p-4">{msg}</div>}
+            {mine && info.owner && (
+              <HumanPanel name={name} owner={info.owner} wrapped={info.wrapped} network={selfNet} human={human} busy={busy}
+                run={(build, done) => doRun(build, done)} recheck={() => { setHuman(null); setHumanTick((t) => t + 1); }} />
+            )}
 
             <div className="grid grid-cols-1 gap-[10px] min-[1100px]:grid-cols-2">
               <div className="glass p-6">

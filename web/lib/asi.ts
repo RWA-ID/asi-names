@@ -152,3 +152,9 @@ export function parseInput(input: string): { name: string; label: string } | { e
 export const tierPrice = (len: number) => (len >= 4 ? 3 : len === 3 ? 25 : len === 2 ? 100 : 300);
 export const shortAddr = (a?: string | null) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "");
 export const fmtDate = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
+
+/** The name for a node, from the NameWrapper (wrapped names only); null when unknown. */
+export async function nameOfNode(node: Hex): Promise<string | null> {
+  const dns = await publicClient.readContract({ address: C.nameWrapper, abi: wrapperAbi, functionName: "names", args: [node] });
+  return dns && dns !== "0x" ? decodeDns(dns) : null;
+}

@@ -4,8 +4,8 @@ import { Arrow, Chip, CodePanel, Kicker } from "@/components/Polish";
 import { CopyButton, NodeRail } from "./DevClient";
 import { GitHubLogo } from "@/components/Logo";
 
-const SDK_VERSION = "0.1.5";
-const MCP_VERSION = "0.1.3";
+const SDK_VERSION = "0.1.6";
+const MCP_VERSION = "0.1.4";
 const PAYEE_VERSION = "0.1.0";
 const MPPX_VERSION = "0.2.0";
 import { ASI_CONTRACTS } from "@asi-names/sdk";
@@ -40,6 +40,8 @@ const TOOLS: [string, string, "READ" | "WRITE" | "RELAY"][] = [
   ["list_names", "Names a wallet holds, owners checked onchain.", "READ"],
   ["prepare_wrap", "Wraps an unwrapped name so its card shows on OpenSea.", "WRITE"],
   ["verify_agent", "ENSIP-25: does the name attest this ERC-8004 agent?", "READ"],
+  ["verify_human", "Proof of human: is the name backed by a passport-verified human (Self)?", "READ"],
+  ["list_human_names", "Every .asi name verified as human right now", "READ"],
   ["send_transaction", "Broadcasts a signed step to .asi contracts only.", "RELAY"],
 ];
 

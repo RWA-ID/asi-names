@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any, List, Mapping, Optional, Union
 
+from .human import SELF_AGENT_REGISTRIES, HumanProof, check_human, self_agent_link_key
 from .reader import AsiReader
 from .verify import (
     ASI_BASE_REGISTRAR,
@@ -35,7 +36,7 @@ from .verify import (
     verify_payee,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 Source = Union[str, Reader]
 
@@ -67,7 +68,21 @@ def _reader(source: Source) -> Reader:
     return AsiReader(source) if isinstance(source, str) else source
 
 
-def verify_asi_payee(payment_required: Mapping[str, Any], origin: str, source: Source) -> Optional[List[Verdict]]:
+HumanOption = Union[bool, Mapping[str, Any]]
+
+
+def _with_human(verdicts: Optional[List[Verdict]], name: Optional[str], source: Source, human: HumanOption) -> Optional[List[Verdict]]:
+    """Attach ``human`` (see ``check_human``) to each verdict. ``verdict`` itself never changes."""
+    if not verdicts or not human or not name or verdicts[0].get("reason") == "unsupported-name":
+        return verdicts
+    opts = dict(human) if isinstance(human, Mapping) else {}
+    proof = check_human(name, source, **opts)
+    return [{**v, "human": proof} for v in verdicts]
+
+
+def verify_asi_payee(
+    payment_required: Mapping[str, Any], origin: str, source: Source, human: HumanOption = False
+) -> Optional[List[Verdict]]:
     """Verify a 402 challenge's ``payee-name`` declaration of a .asi name.
 
     :param payment_required: the decoded 402 (``accepts`` with ``network``/``payTo``, ``extensions``)
@@ -75,34 +90,51 @@ def verify_asi_payee(payment_required: Mapping[str, Any], origin: str, source: S
         Never ``resource.url``: the server writes that.
     :returns: one verdict per entry in ``accepts``, or None when the 402 declares no name.
         A name outside .asi gets ``unsupported-name``.
+    :param human: True (or ``check_human`` keyword options such as ``{"network": "celo-sepolia"}``)
+        to add ``human``, the name's proof of human, to each verdict. Informational: it never
+        changes ``verdict``; requiring it is your policy. Costs a few Celo reads.
     """
     pr = dict(payment_required)
     pr["accepts"] = [{**a, "network": to_caip2(str(a.get("network")))} for a in pr.get("accepts") or []]
-    return verify_payee(pr, origin, _reader(source))
+    reader = _reader(source)
+    return _with_human(verify_payee(pr, origin, reader), declared_name(pr), reader, human)
 
 
-def check_expected_payee(name: str, url: str, network: str, pay_to: str, source: Source) -> Verdict:
+def check_expected_payee(
+    name: str, url: str, network: str, pay_to: str, source: Source, human: HumanOption = False
+) -> Verdict:
     """Check one payment against a payee name the buyer configured.
 
     Pays only if ``name``'s records list the origin of ``url`` (``org.x402.origins``) and
     ``pay_to`` for ``network`` (its address record, or ``org.x402.payto``). ``verdict`` is True,
-    False or "inconclusive"; anything but True means do not pay.
+    False or "inconclusive"; anything but True means do not pay. ``human``: as in
+    ``verify_asi_payee``; to require a verified human, also check ``v["human"]["verified"] is True``.
     """
     pr = {
         "accepts": [{"network": to_caip2(network), "payTo": pay_to}],
         "extensions": {EXTENSION_KEY: {"info": {"name": name}}},
     }
-    return verify_payee(pr, url, _reader(source))[0]
+    reader = _reader(source)
+    return _with_human(verify_payee(pr, url, reader), name, reader, human)[0]
 
 
-async def acheck_expected_payee(name: str, url: str, network: str, pay_to: str, source: Source) -> Verdict:
+async def acheck_expected_payee(
+    name: str, url: str, network: str, pay_to: str, source: Source, human: HumanOption = False
+) -> Verdict:
     """``check_expected_payee`` for async callers (runs the blocking reads in a thread)."""
-    return await asyncio.to_thread(check_expected_payee, name, url, network, pay_to, source)
+    return await asyncio.to_thread(check_expected_payee, name, url, network, pay_to, source, human)
 
 
-async def averify_asi_payee(payment_required: Mapping[str, Any], origin: str, source: Source) -> Optional[List[Verdict]]:
+async def averify_asi_payee(
+    payment_required: Mapping[str, Any], origin: str, source: Source, human: HumanOption = False
+) -> Optional[List[Verdict]]:
     """``verify_asi_payee`` for async callers."""
-    return await asyncio.to_thread(verify_asi_payee, payment_required, origin, source)
+    return await asyncio.to_thread(verify_asi_payee, payment_required, origin, source, human)
+
+
+async def acheck_human(name: str, source: Source, **opts: Any) -> HumanProof:
+    """``check_human`` for async callers."""
+    return await asyncio.to_thread(check_human, name, source, **opts)
 
 
 __all__ = [
@@ -114,6 +146,11 @@ __all__ = [
     "check_expected_payee",
     "acheck_expected_payee",
     "verify_payee",
+    "check_human",
+    "acheck_human",
+    "self_agent_link_key",
+    "SELF_AGENT_REGISTRIES",
+    "HumanProof",
     "to_caip2",
     "to_origin",
     "coin_type_for",

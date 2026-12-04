@@ -28,6 +28,7 @@ function usePrimaryName(address?: string) {
 const MENU = [
   { href: "/register/", label: "Register a name" },
   { href: "/names/", label: "My names" },
+  { href: "/humans/", label: "Verified humans" },
   { href: "/#pricing", label: "Pricing" },
   { href: "/developers/", label: "Developers: SDK & MCP" },
   { href: "/#faq", label: "FAQ" },

@@ -6,6 +6,7 @@ import {
   encodeFunctionData,
   getAddress,
   http,
+  parseAbiItem,
   zeroAddress,
   type Address,
   type Hex,
@@ -26,7 +27,9 @@ import {
 } from "./abis.js";
 import { agentRegistrationKey, type AgentRegistration } from "./agent.js";
 import { checkHumanProof, type HumanProof, type HumanProofOptions } from "./human.js";
-import { ASI_CONTRACTS, ASI_TOKENS, COIN_TYPE_DEFAULT, COIN_TYPE_SOLANA, type PaymentToken } from "./constants.js";
+import { ASI_CONTRACTS, ASI_START_BLOCK, ASI_TOKENS, COIN_TYPE_DEFAULT, COIN_TYPE_SOLANA, type PaymentToken } from "./constants.js";
+
+const textChangedEvent = parseAbiItem("event TextChanged(bytes32 indexed node, string indexed indexedKey, string key, string value)");
 import {
   AsiNameError,
   decodeContenthash,
@@ -136,6 +139,19 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
     } as const;
   }
 
+  /** Text keys ever set on `name` at the .asi PublicResolver that start with `prefix`, oldest first. */
+  const textKeysWithPrefix = async (name: string, prefix: string): Promise<string[]> => {
+    const node = namehash(normalizeAsiName(name));
+    const latest = await client.getBlockNumber();
+    const keys: string[] = [];
+    for (let from = ASI_START_BLOCK; from <= latest; from += 50_000n) {
+      const to = from + 49_999n < latest ? from + 49_999n : latest;
+      const logs = await client.getLogs({ address: C.publicResolver as Address, event: textChangedEvent, args: { node }, fromBlock: from, toBlock: to });
+      for (const l of logs) if (l.args.key?.startsWith(prefix)) keys.push(l.args.key);
+    }
+    return [...new Set(keys)];
+  };
+
   const api = {
     client,
     contracts: C,
@@ -193,7 +209,7 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
      * its proof of human is fresh. "inconclusive" means a read failed: never treat it as false.
      */
     async getHumanProof(name: string, opts: HumanProofOptions = {}): Promise<HumanProof> {
-      return checkHumanProof(api, name, opts);
+      return checkHumanProof({ ...api, textKeysWithPrefix }, name, opts);
     },
 
     /** The website: `ipfs://...` / `ipns://...` (or the raw hex for other codecs). */

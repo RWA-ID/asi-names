@@ -31,6 +31,8 @@ no keys and never signs**: every write comes back as ready-to-sign steps, each w
 | `resolve` | Returns addresses per chain, the Solana address (`solana_address`), text records (marked untrusted), the website, owner and expiry. |
 | `reverse_lookup` | Returns the verified primary name of an address on a chain. |
 | `list_names` | Lists the names a wallet holds, after checking each owner onchain, and flags unwrapped ones. |
+| `verify_human` | Proof of human: is the name backed by a passport-verified human (Self Agent ID on Celo)? True only while the name links to a Self agent (`records.self_agent` in `prepare_set_records`), its owner holds that agent, and the proof is fresh. `network: "celo-sepolia"` checks Self's testnet (mock passports). |
+| `list_human_names` | Every `.asi` name currently verified as human, each checked live like `verify_human`. |
 | `send_transaction` | Broadcasts a signed step. Only .asi contracts, USDC/USDT approvals to the .asi wrapped registrar and a name approval to the NameWrapper are relayed. |
 
 ## Safeguards
