@@ -34,12 +34,13 @@ mainnet UniversalResolver. Resolution is **fully onchain: no gateways, no CCIP-R
 9. [NFT card art](#nft-card-art)
 10. [Trademark sunrise (DNSSEC claims)](#trademark-sunrise-dnssec-claims)
 11. [Reserved names](#reserved-names)
-12. [SDK, MCP server and web app](#sdk-mcp-server-and-web-app)
-13. [Repository layout](#repository-layout)
-14. [Develop and test](#develop-and-test)
-15. [Deployment history](#deployment-history)
-16. [Security notes](#security-notes)
-17. [License](#license)
+12. [Proof of human (Self Agent ID)](#proof-of-human-self-agent-id)
+13. [SDK, MCP server and web app](#sdk-mcp-server-and-web-app)
+14. [Repository layout](#repository-layout)
+15. [Develop and test](#develop-and-test)
+16. [Deployment history](#deployment-history)
+17. [Security notes](#security-notes)
+18. [License](#license)
 
 ---
 
@@ -293,16 +294,51 @@ The Safe holds 27 names until 2028-01-27. All of them are wrapped and use the Pu
 
 ---
 
+## Proof of human (Self Agent ID)
+
+A `.asi` name can show that a real person holds it, without revealing who. The owner verifies a
+passport once in the [Self](https://docs.self.xyz/docs/agent-id/overview/) app, which mints a
+soulbound ERC-8004 agent on Celo to their wallet. The name then links to that agent with one
+ENSIP-25 text record, `agent-registration[<Self registry on Celo>][<agentId>]`. No contract
+changes and no bridge: everything is read live.
+
+A name is **verified** only while all of these hold:
+
+1. The name is registered and unexpired.
+2. It holds the link record (the owner's opt-in).
+3. The agent's owner on Celo is the name's owner on Ethereum. A name can't borrow someone else's
+   proof, and a sold name loses it, because the soulbound agent doesn't move.
+4. The agent has a human proof and it is fresh.
+
+A failed read is `"inconclusive"`, never "not human". The agent is found from the owner's or
+address record's key, or (Self's linked mode) from the link record's `TextChanged` history,
+which needs an RPC that serves `eth_getLogs` from block 26,517,023.
+
+| Where | What |
+|---|---|
+| SDK | `asi.getHumanProof(name, { network? })`, `selfAgentLinkTexts(agentId)` to write the link |
+| MCP | `verify_human`, `list_human_names`, `records.self_agent` in `prepare_set_records` |
+| Payee checks | `human` option on `verifyAsiPayee` / `check_expected_payee`; `requireHuman` in `asiPayeeCheck` |
+| Web | Badge on name pages; owner panel (link an agent, or start Self's QR flow in linked mode); [`/humans/`](https://asinames.xyz/humans/) directory |
+
+Self registries: Celo mainnet `0xaC3DF9ABf80d0F5c020C06B04Cced27763355944` (real documents only)
+and Celo Sepolia `0x043DaCac8b0771DD5b444bCC88f2f8BBDBEdd379` (mock passports only). The badge
+counts mainnet only; `network: "celo-sepolia"` (or `?self=testnet` on the site) is labelled as a
+test. `test.asi` is linked to Sepolia agent 114, registered with a mock passport.
+
+The site calls Self's public REST API to start a registration; it does not bundle
+`@selfxyz/agent-sdk` (BUSL-1.1).
+
 ## SDK, MCP server and web app
 
 | Package | Path | Notes |
 |---|---|---|
-| `@asi-names/sdk` | [`sdk/`](sdk) | viem-based. Reads go through the UniversalResolver (reverts return `null`, RPC errors throw). Wallet-agnostic transaction builders. `registerName()` times the commit wait with block time and checks every receipt. Before the commit, it checks that the owner can receive ERC-1155 tokens. Since 0.1.4, `records.solana` writes a Solana address (coin type 501; refuses anything that isn't 32 bytes) and `getSolanaAddress()` reads it. |
-| `@asi-names/payee` | [`payee/`](payee) | Verifies the x402 [`payee-name`](https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md) extension for `.asi` names: a seller names its `.asi` name in its 402, and the client checks the name lists the origin it contacted and the `payTo`. A thin `.asi` layer over `@x402identity/payee`. |
-| `asi-names-payee` (Python) | [`payee-py/`](payee-py) | The same check in Python 3.9+ (`check_expected_payee`, `verify_asi_payee`), with identical verdicts. `check_expected_payee` also works with x402 v1: the buyer's config names the payee and the name's records decide. On PyPI: `pip install asi-names-payee`. |
+| `@asi-names/sdk` | [`sdk/`](sdk) | viem-based. Reads go through the UniversalResolver (reverts return `null`, RPC errors throw). Wallet-agnostic transaction builders. `registerName()` times the commit wait with block time and checks every receipt. Before the commit, it checks that the owner can receive ERC-1155 tokens. Since 0.1.4, `records.solana` writes a Solana address (coin type 501; refuses anything that isn't 32 bytes) and `getSolanaAddress()` reads it. Since 0.1.5, `getHumanProof()` ([proof of human](#proof-of-human-self-agent-id)); 0.1.6 also finds Self linked-mode agents. |
+| `@asi-names/payee` | [`payee/`](payee) | Verifies the x402 [`payee-name`](https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md) extension for `.asi` names: a seller names its `.asi` name in its 402, and the client checks the name lists the origin it contacted and the `payTo`. A thin `.asi` layer over `@x402identity/payee`. Since 0.2.0, an optional `human` field (proof of human; never changes the verdict) and `requireHuman` for the Priors hook. |
+| `asi-names-payee` (Python) | [`payee-py/`](payee-py) | The same check in Python 3.9+ (`check_expected_payee`, `verify_asi_payee`), with identical verdicts. `check_expected_payee` also works with x402 v1: the buyer's config names the payee and the name's records decide. On PyPI: `pip install asi-names-payee`. Since 0.2.0, `check_human()` and a `human=` option on both checks. |
 | `@asi-names/mppx` | [`mppx/`](mppx) | `.asi` name identity for [mppx](https://github.com/wevm/mppx) (MPP), working like its built-in ERC-8004 module. An agent signs requests and pays as its `.asi` name, and the server checks the name is live and points at that wallet. Since 0.2.0, `Asi.Client.payeeCheck` works the other way: an mppx client refuses to pay an x402 402 whose `.asi` or `.eth` payee name doesn't list the origin that answered and the `payTo` (fails closed). |
-| `@asi-names/mcp` | [`mcp/`](mcp) | Records include Solana (`records.solana`) since 0.1.3. 10 tools: `check_name`, `prepare_registration`, `prepare_register_complete`, `prepare_renew`, `prepare_set_records`, `prepare_set_primary_name`, `resolve`, `reverse_lookup`, `list_names`, `send_transaction`. It holds no keys. Every step carries a complete `transaction` for PayBox and similar signers, and `send_transaction` only relays `.asi` transactions. It runs as a Cloudflare Worker (`asi-mcp`, using Alchemy as its RPC) and over stdio. |
-| Web app | [`web/`](web) | Next.js 16 static export, Reown AppKit and wagmi. Served by Cloudflare (`asinames-web`) at asinames.xyz and pinned to IPFS for `names.asi`. Pages: register, name profile and management (records, primary name, renew, wrap), my names, developers, privacy, terms, disclaimer. |
+| `@asi-names/mcp` | [`mcp/`](mcp) | Records include Solana (`records.solana`) since 0.1.3 and a Self link (`records.self_agent`) since 0.1.4. 14 tools: `check_name`, `prepare_registration`, `prepare_register_complete`, `prepare_renew`, `prepare_set_records`, `prepare_set_primary_name`, `prepare_wrap`, `resolve`, `reverse_lookup`, `list_names`, `verify_agent`, `verify_human`, `list_human_names`, `send_transaction`. It holds no keys. Every step carries a complete `transaction` for PayBox and similar signers, and `send_transaction` only relays `.asi` transactions. It runs as a Cloudflare Worker (`asi-mcp`, using Alchemy as its RPC) and over stdio. |
+| Web app | [`web/`](web) | Next.js 16 static export, Reown AppKit and wagmi. Served by Cloudflare (`asinames-web`) at asinames.xyz and pinned to IPFS for `names.asi`. Pages: register, name profile and management (records, primary name, renew, wrap, proof of human), my names, verified humans, developers, privacy, terms, disclaimer. Proof-of-human reads go through the MCP Worker (the site's public RPC refuses old `eth_getLogs`), with direct reads as the fallback. |
 | x402 payee demo | [`demo-endpoint/`](demo-endpoint) | Worker `asi-demo-endpoint` at [test.asinames.xyz](https://test.asinames.xyz). `GET /hello` costs $0.001 USDC on Base (x402 v2 `exact`, keyless PayAI facilitator), pays the agent that owns `test.asi`, and declares `payee-name: test.asi`. `test.asi` lists this origin in `org.x402.origins`, so `@asi-names/payee` verifies it end to end. **Keep the hostname bound** while `test.asi` lists it. |
 | Redirect | [`redirect/`](redirect) | Worker `asidomains-redirect`: asidomains.xyz and www → asinames.xyz (301, path kept). |
 | Tools | [`tools/`](tools) | `claim.mjs` / `proof.mjs` / `dnssec.mjs` (DNSSEC claims), `safe-claim-batch.mjs` (manual claims, delivered wrapped) and `verify-onchain.sh` (role and wiring audit). |
@@ -341,7 +377,7 @@ test/
   WrappedFork.t.sol    live register + wrap + renew against mainnet state (fork)
 deployments/           mainnet.json + Safe Transaction Builder batches 01-10
 reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 282), web3-batch06.csv
-sdk/  mcp/  mppx/  payee/  web/  redirect/  demo-endpoint/  tools/
+sdk/  mcp/  mppx/  payee/  payee-py/  web/  redirect/  demo-endpoint/  tools/
 ```
 
 ---
@@ -363,6 +399,8 @@ FORK_URL=$MAINNET_RPC forge test --match-contract DNSSECFork --evm-version osaka
 cd sdk && npm test && LIVE=1 npx vitest run test/live.test.ts && FORK=1 npx vitest run test/fork.test.ts
 # payee + mppx (offline: real mppx client, fake x402 server and chain)
 cd payee && npm test && cd ../mppx && npm test
+# Python payee (offline; live with ASI_RPC_URL=<mainnet RPC> pytest -m live)
+cd payee-py && pip install -e ".[test]" && pytest
 # MCP (MCP-client e2e on an anvil fork). Fork from an RPC with full log history (Alchemy etc.):
 # list_names scans logs, and publicnode refuses older ranges, so 2 tests fail there.
 cd mcp && RPC_URL=$MAINNET_RPC FORK=1 npx vitest run test/e2e.fork.test.ts
