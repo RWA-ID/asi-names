@@ -20,6 +20,65 @@ type Props = {
 };
 
 const SELF_DOCS = "https://docs.self.xyz/docs/agent-id/overview/";
+const APP_STORE = "https://apps.apple.com/us/app/self-human-agent-identity/id6478563710";
+const GOOGLE_PLAY = "https://play.google.com/store/apps/details?id=com.proofofpassportapp";
+
+export function SelfLogo({ size = 22 }: { size?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/brands/self-logomark.svg" alt="Self" width={size} height={size} className="shrink-0" />;
+}
+
+function AppleIcon() {
+  return <svg width="15" height="18" viewBox="0 0 384 512" aria-hidden fill="currentColor"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>;
+}
+function PlayIcon() {
+  return <svg width="16" height="18" viewBox="0 0 512 512" aria-hidden fill="currentColor"><path d="M325.3 234.3 104.6 13l280.8 161.2-60.1 60.1zM47 0C34 6.8 25.3 19.2 25.3 35.3v441.3c0 16.1 8.7 28.5 21.7 35.3l256.6-256L47 0zm425.2 225.6-58.9-34.1-65.7 64.5 65.7 64.5 60.1-34.1c18-14.3 18-46.5-1.2-60.8zM104.6 499l280.8-161.2-60.1-60.1L104.6 499z"/></svg>;
+}
+
+/** App Store and Google Play pills for the Self app. */
+export function StorePills() {
+  const pill = "inline-flex h-11 items-center gap-[10px] rounded-full border border-white/28 px-[18px] text-[15px] text-white transition-colors hover:border-white hover:bg-white/8";
+  return (
+    <div className="flex flex-wrap gap-2">
+      <a className={pill} href={APP_STORE} target="_blank" rel="noopener noreferrer"><AppleIcon /><span><span className="mono text-[11px] text-faint">GET IT ON </span>App Store</span></a>
+      <a className={pill} href={GOOGLE_PLAY} target="_blank" rel="noopener noreferrer"><PlayIcon /><span><span className="mono text-[11px] text-faint">GET IT ON </span>Google Play</span></a>
+    </div>
+  );
+}
+
+function HowTo({ test }: { test: boolean }) {
+  const steps: React.ReactNode[] = [
+    <>Install the <b className="text-white">Self app</b> on your phone.</>,
+    test
+      ? <>In the app, add a mock passport: Settings → Manage ID documents → Generate Mock Document.</>
+      : <>In the app, add your passport or ID card: it reads the document&rsquo;s NFC chip. Your data stays on your phone.</>,
+    <>Press <b className="text-white">Verify with Self</b> below and scan the QR code with the Self app (on your phone, tap the link instead).</>,
+    <>Approve in the app. Self mints a soulbound agent to this wallet on {test ? "Celo Sepolia" : "Celo"}, free.</>,
+    <>Come back here and press <b className="text-white">Link agent</b>. That is one Ethereum transaction from the wallet that owns this name.</>,
+  ];
+  return (
+    <ol className="flex flex-col gap-2">
+      {steps.map((s, i) => (
+        <li key={i} className="flex gap-3">
+          <span className="mono mt-[3px] flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/22 text-[12px] text-white">{i + 1}</span>
+          <span>{s}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Disclaimer() {
+  return (
+    <p className="border-t border-white/8 pt-4 text-[13px] leading-relaxed text-faint">
+      The Self app is a third-party service from Self (self.xyz). ASI Names is not affiliated with Self and does not
+      run, control or guarantee it; your use of the Self app is under Self&rsquo;s own terms and privacy policy. asinames.xyz never
+      sees, receives or stores passport data. The badge only shows that this name&rsquo;s current owner holds a Self agent with a
+      valid proof of human; it does not identify that person and is not KYC. App Store is a service mark of Apple Inc.; Google
+      Play is a trademark of Google LLC.
+    </p>
+  );
+}
 
 export function HumanPanel({ name, owner, wrapped, network, human, busy, run, recheck }: Props) {
   const test = isTestnet(network);
@@ -110,6 +169,8 @@ export function HumanPanel({ name, owner, wrapped, network, human, busy, run, re
       <img src={session.scanUrl} alt="QR code for the Self app" width={180} height={180} className="rounded-[4px] bg-white p-2" />
       <div className="flex flex-col gap-3">
         <p>Scan this with the <b className="text-white">Self app</b>{test ? <> using a mock passport (Settings → Manage ID documents → Generate Mock Document)</> : null}, then approve. On your phone, <a className="text-accent underline" href={session.deepLink}>open it in the Self app</a>.</p>
+        <p className="text-[14px]">No Self app yet? Install it, add your {test ? "mock passport" : "passport"}, then scan.</p>
+        <StorePills />
         <p className="mono text-[12px] text-faint">{stage === "qr-ready" || !stage ? "WAITING FOR THE SELF APP…" : stage.toUpperCase()}</p>
       </div>
     </div>
@@ -117,7 +178,9 @@ export function HumanPanel({ name, owner, wrapped, network, human, busy, run, re
   else body = (
     <>
       <p>Prove a real person holds this name, without revealing who. The <a className="text-accent underline" href={SELF_DOCS} target="_blank" rel="noopener noreferrer">Self app</a> reads
-        {test ? " a mock passport" : " your passport's chip"} on your phone and proves it in zero knowledge. Self mints a soulbound agent to this wallet on {test ? "Celo Sepolia" : "Celo"}, and you link it here. Free, no gas for the proof; linking is one Ethereum transaction. asinames.xyz never sees passport data.</p>
+        {test ? " a mock passport" : " your passport's chip"} on your phone and proves it in zero knowledge. Free, no gas for the proof; linking is one Ethereum transaction.</p>
+      <HowTo test={test} />
+      <StorePills />
       {hints && hints.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {hints.map((h) => (
@@ -125,8 +188,8 @@ export function HumanPanel({ name, owner, wrapped, network, human, busy, run, re
           ))}
         </div>
       )}
-      <button className="btn-ghost h-11 self-start px-4 text-[15px]" disabled={busy} onClick={start}>
-        {hints && hints.length > 0 ? "Verify another passport" : "Verify with Self"}
+      <button className="btn-ghost flex h-11 items-center gap-[10px] self-start px-4 text-[15px]" disabled={busy} onClick={start}>
+        <SelfLogo size={18} />{hints && hints.length > 0 ? "Verify another passport" : "Verify with Self"}
       </button>
     </>
   );
@@ -134,11 +197,12 @@ export function HumanPanel({ name, owner, wrapped, network, human, busy, run, re
   return (
     <div className="glass flex flex-col gap-4 p-6 text-[16px] leading-relaxed text-muted min-[720px]:p-[30px]">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[22px] text-white">Proof of human</span>
+        <span className="flex items-center gap-3 text-[22px] text-white"><SelfLogo size={26} />Proof of human</span>
         <span className="mono text-[12px] tracking-[.06em] text-faint">SELF AGENT ID{test ? " · TESTNET" : ""}</span>
       </div>
       {body}
       {err && <p className="text-[#ffd0c8]">{err}</p>}
+      <Disclaimer />
     </div>
   );
 }

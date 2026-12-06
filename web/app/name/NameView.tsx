@@ -15,6 +15,7 @@ import { normalizeAsiName } from "@asi-names/sdk";
 import { Arrow, Chevron, Chip, CtaButton, Seg, fmtLong } from "@/components/Polish";
 import { humanProof, isTestnet, selfNetworkFromSearch } from "@/lib/self";
 import { HumanPanel } from "./HumanPanel";
+import { SubnamePanel } from "./SubnamePanel";
 
 const CHAINS: [number, string, string][] = [[1, "Ethereum", "/chains/ethereum.png"], [8453, "Base", "/chains/base.webp"], [42161, "Arbitrum", "/chains/arbitrum.webp"], [10, "Optimism", "/chains/optimism.webp"], [137, "Polygon", "/chains/polygon.webp"], [4663, "Robinhood Chain", "/chains/robinhood.webp"], [4217, "Tempo", "/chains/tempo.png"]];
 const TEXTS: [string, string][] = [["description", "Description"], ["url", "Website"], ["avatar", "Avatar"], ["com.twitter", "X / Twitter"], ["com.github", "GitHub"], ["email", "Email"]];
@@ -203,6 +204,15 @@ export function NameView() {
             {mine && info.owner && (
               <HumanPanel name={name} owner={info.owner} wrapped={info.wrapped} network={selfNet} human={human} busy={busy}
                 run={(build, done) => doRun(build, done)} recheck={() => { setHuman(null); setHumanTick((t) => t + 1); }} />
+            )}
+            {mine && address && info.wrapped && (
+              <SubnamePanel name={name} me={address} busy={busy} run={(build, done) => doRun(build, done)} />
+            )}
+            {mine && !info.wrapped && (
+              <div className="glass p-6 text-[16px] leading-relaxed text-muted min-[720px]:p-[30px]">
+                <span className="text-[22px] text-white">Subnames</span>
+                <p className="mt-3">Wrap {name} first to create subnames under it.</p>
+              </div>
             )}
 
             <div className="grid grid-cols-1 gap-[10px] min-[1100px]:grid-cols-2">
