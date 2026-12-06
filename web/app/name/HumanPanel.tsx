@@ -29,19 +29,34 @@ export function SelfLogo({ size = 22 }: { size?: number }) {
 }
 
 function AppleIcon() {
-  return <svg width="15" height="18" viewBox="0 0 384 512" aria-hidden fill="currentColor"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>;
+  return <svg width="20" height="24" viewBox="0 0 384 512" aria-hidden fill="currentColor"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>;
 }
 function PlayIcon() {
-  return <svg width="16" height="18" viewBox="0 0 512 512" aria-hidden fill="currentColor"><path d="M325.3 234.3 104.6 13l280.8 161.2-60.1 60.1zM47 0C34 6.8 25.3 19.2 25.3 35.3v441.3c0 16.1 8.7 28.5 21.7 35.3l256.6-256L47 0zm425.2 225.6-58.9-34.1-65.7 64.5 65.7 64.5 60.1-34.1c18-14.3 18-46.5-1.2-60.8zM104.6 499l280.8-161.2-60.1-60.1L104.6 499z"/></svg>;
+  // Google Play's four-colour mark.
+  return (
+    <svg width="20" height="22" viewBox="0 0 23 26" aria-hidden>
+      <path d="M1 1 L13.5 13 L1 25 Z" fill="#00D7FE" />
+      <path d="M1 1 L13.5 13 L17.5 9.3 Z" fill="#00F076" />
+      <path d="M1 25 L13.5 13 L17.5 16.7 Z" fill="#FF3A44" />
+      <path d="M13.5 13 L17.5 9.3 L22 12 Q22.8 13 22 14 L17.5 16.7 Z" fill="#FFD500" />
+    </svg>
+  );
 }
 
-/** App Store and Google Play pills for the Self app. */
+/** App Store and Google Play badges for the Self app, in the stores' own black badge style.
+ *  Inline white: globals.css `a { color: inherit }` is unlayered and beats Tailwind's text-white. */
 export function StorePills() {
-  const pill = "inline-flex h-11 items-center gap-[10px] rounded-full border border-white/28 px-[18px] text-[15px] text-white transition-colors hover:border-white hover:bg-white/8";
+  const badge = "inline-flex h-12 items-center gap-[10px] rounded-[9px] border border-[#a6a6a6] bg-black pl-3 pr-4 text-white transition-[border-color,translate] duration-150 hover:-translate-y-[1px] hover:border-white";
+  const small = "block text-[10px] leading-none tracking-[.01em]";
+  const big = "block text-[19px] font-medium leading-[1.1] tracking-[-0.01em]";
   return (
     <div className="flex flex-wrap gap-2">
-      <a className={pill} href={APP_STORE} target="_blank" rel="noopener noreferrer"><AppleIcon /><span><span className="mono text-[11px] text-faint">GET IT ON </span>App Store</span></a>
-      <a className={pill} href={GOOGLE_PLAY} target="_blank" rel="noopener noreferrer"><PlayIcon /><span><span className="mono text-[11px] text-faint">GET IT ON </span>Google Play</span></a>
+      <a className={badge} style={{ color: "#fff" }} href={APP_STORE} target="_blank" rel="noopener noreferrer" aria-label="Download the Self app on the App Store">
+        <AppleIcon /><span><span className={small}>Download on the</span><span className={big}>App Store</span></span>
+      </a>
+      <a className={badge} style={{ color: "#fff" }} href={GOOGLE_PLAY} target="_blank" rel="noopener noreferrer" aria-label="Get the Self app on Google Play">
+        <PlayIcon /><span><span className={`${small} uppercase`}>Get it on</span><span className={big}>Google Play</span></span>
+      </a>
     </div>
   );
 }
@@ -188,7 +203,7 @@ export function HumanPanel({ name, owner, wrapped, network, human, busy, run, re
           ))}
         </div>
       )}
-      <button className="btn-ghost flex h-11 items-center gap-[10px] self-start px-4 text-[15px]" disabled={busy} onClick={start}>
+      <button className="flex h-12 items-center gap-[10px] self-start rounded-[6px] border border-accent bg-accent/8 px-[18px] text-[16px] text-white shadow-[0_0_0_4px_rgba(255,106,61,.12)] transition-colors hover:bg-accent/18 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={start}>
         <SelfLogo size={18} />{hints && hints.length > 0 ? "Verify another passport" : "Verify with Self"}
       </button>
     </>

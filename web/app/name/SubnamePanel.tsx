@@ -93,7 +93,7 @@ export function SubnamePanel({ name, me, busy, run }: Props) {
 
       <div className="flex flex-col gap-2">
         <span className="mono text-[12px] tracking-[.06em] text-faint">OWNER</span>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-[6px] min-[720px]:max-w-[420px]">
           <Seg active={ownerMode === "me"} onClick={() => setOwnerMode("me")}>This wallet</Seg>
           <Seg active={ownerMode === "other"} onClick={() => setOwnerMode("other")}>Another wallet</Seg>
         </div>
