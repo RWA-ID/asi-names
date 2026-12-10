@@ -111,11 +111,15 @@ export function Nav({ overlay = false }: { overlay?: boolean }) {
         )}
       </div>
 
-      {/* Mobile: the wallet stays in the bar instead of hiding in the menu. */}
-      <button onClick={() => open()} title={address} aria-label={status === "connected" && address ? `Wallet: ${walletLabel}` : "Connect wallet"}
-        className="btn-ghost mono flex h-[60px] max-w-[32vw] shrink-0 items-center gap-2 px-4 text-[13px] tracking-[.04em] text-white min-[720px]:hidden">
-        {status === "connected" && address && <span aria-hidden className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#9dffc8]" />}
-        <span className="truncate">{status === "connected" && address ? walletLabel : status === "reconnecting" || status === "connecting" ? "…" : "Connect"}</span>
+      {/* Mobile: the wallet stays in the bar as an icon; a green dot marks a connected wallet. */}
+      <button onClick={() => open()} title={status === "connected" && address ? walletLabel : "Connect wallet"} aria-label={status === "connected" && address ? `Wallet: ${walletLabel}` : "Connect wallet"}
+        className={`btn-ghost relative flex h-[60px] w-[60px] shrink-0 items-center justify-center text-white min-[720px]:hidden ${status === "reconnecting" || status === "connecting" ? "animate-pulse" : ""}`}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4H5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1v3" />
+          <path d="M3 6v12a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3" />
+          <path d="M21 12v4h-4a2 2 0 0 1 0-4z" />
+        </svg>
+        {status === "connected" && address && <span aria-hidden className="absolute right-[12px] top-[12px] h-[8px] w-[8px] rounded-full bg-[#9dffc8]" />}
       </button>
 
       <button onClick={() => open()} title={address} className="btn-ghost mono flex h-[60px] max-w-[260px] max-[719px]:hidden items-center gap-[10px] px-5 text-[13px] tracking-[.06em] text-muted hover:text-white">

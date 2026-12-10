@@ -1,92 +1,101 @@
-// .asi hero brain: framework-free canvas renderer, ported 1:1 from the design handoff (direction 1b).
-type P3 = { x: number; y: number; z: number };
-type Edge = [number, number, boolean];
+// .asi hero brain: three.js scene for the cobalt brain (design handoff "Hero - Cobalt Brain").
+import * as THREE from "three";
+import { buildCobaltBrain, isCachedGeometry } from "./brain3d";
 
-export function genBrain(n: number) {
-  const P: P3[] = [], rnd = Math.random;
-  while (P.length < n) {
-    const cere = rnd() < 0.08;
-    const u = rnd() * Math.PI * 2, v = Math.acos(2 * rnd() - 1);
-    let dx = Math.sin(v) * Math.cos(u), dy = Math.cos(v);
-    const dz = Math.sin(v) * Math.sin(u);
-    let x: number, y: number, z: number;
-    if (cere) { x = dx * 0.3; y = -0.36 + dy * 0.14; z = -0.42 + dz * 0.2; }
-    else {
-      const h = rnd() < 0.5 ? -1 : 1;
-      if (dx * h < 0) dx *= 0.25;
-      if (dy < 0) dy *= 0.72;
-      const g = 1 + 0.075 * Math.sin(u * 9 + v * 3) * Math.cos(v * 8 + u * 2) + 0.04 * Math.sin(u * 17) * Math.sin(v * 13);
-      x = h * 0.035 + dx * 0.34 * g + h * 0.16; y = 0.04 + dy * 0.44 * g; z = dz * 0.62 * g;
-      if (z > 0.35) y -= 0.06 * (z - 0.35);
-    }
-    P.push({ x, y, z });
-  }
-  const E: Edge[] = [], adj: number[][] = P.map(() => []);
-  for (let i = 0; i < P.length; i++) {
-    const d: [number, number][] = [];
-    for (let j = 0; j < P.length; j++) {
-      if (i === j) continue;
-      const a = P[i]!, b = P[j]!;
-      const dd = (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2;
-      if (dd < 0.018) d.push([dd, j]);
-    }
-    d.sort((a, b) => a[0] - b[0]);
-    for (let k = 0; k < Math.min(3, d.length); k++) {
-      const j = d[k]![1];
-      if (j > i || !adj[j]!.includes(i)) { E.push([i, j, Math.random() < 0.18]); adj[i]!.push(j); adj[j]!.push(i); }
-    }
-  }
-  return { P, E, adj };
-}
-
-export function mountBrain(canvas: HTMLCanvasElement, { speed = 1, count = 700 } = {}) {
-  const { P, E, adj } = genBrain(count);
+/** Mounts the scene into `canvas` (sized by its parent) and returns a cleanup function. */
+export function mountBrain(canvas: HTMLCanvasElement) {
+  const host = canvas.parentElement ?? canvas;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let pulses: { a: number; b: number; p: number; s: number; life: number }[] = [];
-  let raf = 0, w = 0, h = 0, dpr = 1, visible = true;
-  const ctx = canvas.getContext("2d")!;
-  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); w = canvas.offsetWidth; h = canvas.offsetHeight; canvas.width = w * dpr; canvas.height = h * dpr; };
-  const ro = new ResizeObserver(() => { size(); if (reduce) draw(0); }); ro.observe(canvas); size();
-  const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; }); io.observe(canvas);
-  const spawn = () => {
-    const i = Math.floor(Math.random() * P.length), nb = adj[i]!; if (!nb.length) return;
-    pulses.push({ a: i, b: nb[Math.floor(Math.random() * nb.length)]!, p: 0, s: 0.012 + Math.random() * 0.02, life: 4 + Math.floor(Math.random() * 6) });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
+
+  scene.add(new THREE.HemisphereLight(0xdfe3ff, 0x0c1596, 0.8));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(4, 7, 5); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xfff4e6, 0.5); fill.position.set(-5, 3, -4); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xff6a3d, 2.0); rim.position.set(-4, 2, -5); scene.add(rim);
+  const cool = new THREE.DirectionalLight(0x3c8cff, 1.3); cool.position.set(5, -1, -3); scene.add(cool);
+  const cursorLight = new THREE.PointLight(0xff8a5c, 0, 0.6, 1.6); scene.add(cursorLight);
+
+  const model = buildCobaltBrain();
+  // Frame on the brain body only; cables hang below the frame.
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model.getObjectByName("brain")!);
+  model.position.sub(box.getCenter(new THREE.Vector3()));
+  const pivot = new THREE.Group(); pivot.add(model); scene.add(pivot);
+  const radius = box.getBoundingSphere(new THREE.Sphere()).radius;
+  const dist = (radius / Math.tan((camera.fov * Math.PI) / 360)) * 0.92;
+  camera.position.set(0, radius * 0.12, dist); camera.lookAt(0, 0, 0);
+
+  const glows: THREE.MeshStandardMaterial[] = [];
+  const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>();
+  model.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const mat = o.material as THREE.MeshStandardMaterial;
+    geos.add(o.geometry); mats.add(mat);
+    if (/glow/.test(mat.name) && !glows.includes(mat)) glows.push(mat);
+  });
+
+  const fit = () => {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
-  function draw(t: number) {
-    if (!w) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-    const ang = -0.7 + t * 0.00012 * speed, ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(0.28), st = Math.sin(0.28);
-    const R = Math.min(w, h) * 0.62, cx = w / 2, cy = h / 2, f = 3.2;
-    const S = P.map((p) => {
-      const x = p.x * ca + p.z * sa, z = -p.x * sa + p.z * ca, y2 = p.y * ct - z * st, z2 = p.y * st + z * ct, s = f / (f - z2);
-      return { x: cx + x * s * R, y: cy - y2 * s * R, d: Math.max(0, Math.min(1, (z2 + 0.7) / 1.4)) };
-    });
-    ctx.globalCompositeOperation = "lighter";
-    for (const [i, j, acc] of E) {
-      const a = S[i]!, b = S[j]!, d = (a.d + b.d) / 2;
-      ctx.strokeStyle = `rgba(${acc ? "255,106,61" : "60,140,255"},${0.06 + 0.6 * d * d})`; ctx.lineWidth = acc ? 1.2 : 1;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    }
-    for (const s of S) { ctx.fillStyle = `rgba(170,210,255,${0.1 + 0.6 * s.d})`; ctx.fillRect(s.x - 0.7, s.y - 0.7, 1.4, 1.4); }
-    if (!reduce) {
-      while (pulses.length < 36) spawn();
-      const adv = 0.6 + 0.4 * speed;
-      pulses = pulses.filter((q) => {
-        q.p += q.s * adv;
-        if (q.p >= 1) { if (--q.life <= 0) return false; const nb = adj[q.b]!; q.a = q.b; q.b = nb[Math.floor(Math.random() * nb.length)]!; q.p = 0; }
-        return true;
-      });
-      for (const q of pulses) {
-        const a = S[q.a]!, b = S[q.b]!, x = a.x + (b.x - a.x) * q.p, y = a.y + (b.y - a.y) * q.p, d = (a.d + b.d) / 2;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, 10);
-        g.addColorStop(0, `rgba(120,230,255,${0.7 * (0.3 + d)})`); g.addColorStop(1, "rgba(120,230,255,0)");
-        ctx.fillStyle = g; ctx.fillRect(x - 10, y - 10, 20, 20);
-        ctx.fillStyle = `rgba(255,240,225,${0.4 + 0.6 * d})`; ctx.beginPath(); ctx.arc(x, y, 1.4, 0, 7); ctx.fill();
-      }
-    }
-    ctx.globalCompositeOperation = "source-over";
-  }
-  if (reduce) draw(0);
-  else { const loop = (t: number) => { if (visible && !document.hidden) draw(t); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); }
-  return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
+  const ro = new ResizeObserver(fit); ro.observe(host); fit();
+
+  // Pointer, normalized to the brain box: motion is strongest near the brain and eases off far away.
+  const target = { x: 0, y: 0, near: 0 }, cur = { x: 0, y: 0, near: 0 };
+  let active = false;
+  const clamp = (v: number) => Math.max(-1.4, Math.min(1.4, v));
+  const onMove = (e: PointerEvent) => {
+    const r = host.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const nx = ((e.clientX - r.left) / r.width) * 2 - 1, ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+    target.x = clamp(nx); target.y = clamp(ny);
+    target.near = Math.max(0, 1 - Math.hypot(nx, ny * 1.2) / 0.9);
+    active = true;
+  };
+  const onLeave = () => { target.x = 0; target.y = 0; target.near = 0; active = false; };
+  window.addEventListener("pointermove", onMove);
+  document.addEventListener("pointerleave", onLeave);
+
+  let visible = true;
+  const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; }); io.observe(host);
+
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector3();
+  const lightSphere = new THREE.Sphere(new THREE.Vector3(), radius * 0.75);
+  const t0 = performance.now();
+  let raf = 0;
+  const frame = () => {
+    raf = requestAnimationFrame(frame);
+    if (!visible || document.hidden) return;
+    const t = (performance.now() - t0) / 1000, k = reduce ? 1 : 0.06;
+    cur.x += (target.x - cur.x) * k; cur.y += (target.y - cur.y) * k;
+    cur.near += (target.near - cur.near) * (reduce ? 1 : 0.08);
+    const idle = reduce ? 0 : Math.sin(t * 0.25) * 0.35;
+    pivot.rotation.y = -Math.PI / 2 + idle * (active ? 0.25 : 0.5) + cur.x * 0.5;
+    pivot.rotation.x = cur.y * 0.32;
+    pivot.rotation.z = -cur.x * 0.06;
+    pivot.position.x = cur.x * radius * 0.06;
+    pivot.position.y = (reduce ? 0 : Math.sin(t * 1.1) * radius * 0.015) - cur.y * radius * 0.04;
+    const pulse = reduce ? 0 : 0.15 * Math.sin(t * 2.4);
+    for (const m of glows) m.emissiveIntensity = 1 + pulse + cur.near * 1.4;
+    // Put the cursor light where the pointer would hit a sphere around the brain.
+    ndc.set(cur.x, -cur.y); ray.setFromCamera(ndc, camera);
+    if (ray.ray.intersectSphere(lightSphere, hit)) { cursorLight.position.copy(hit).multiplyScalar(1.15); cursorLight.distance = radius * 1.4; }
+    cursorLight.intensity = cur.near * 0.35;
+    renderer.render(scene, camera);
+  };
+  raf = requestAnimationFrame(frame);
+
+  return () => {
+    cancelAnimationFrame(raf);
+    ro.disconnect(); io.disconnect();
+    window.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerleave", onLeave);
+    for (const g of geos) if (!isCachedGeometry(g)) g.dispose();
+    for (const m of mats) m.dispose();
+    renderer.dispose();
+  };
 }
