@@ -166,9 +166,9 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
         { d: "M-20 280 C420 280 720 160 1020 160 S1320 200 1460 180", color: TRAIL.blue, width: 2, glow: 6 },
       ]} />}
       <div className={`relative grid grid-cols-1 ${sheet ? "gap-5" : "gap-12 min-[1100px]:grid-cols-[minmax(0,1fr)_380px]"}`}>
-        <div className={`flex min-w-0 flex-col ${sheet ? "gap-5" : "gap-7"}`}>
-          {!sheet && <Kicker>REGISTER</Kicker>}
-          {!sheet && <h1 className="m-0 text-[clamp(52px,7.2vw,104px)] font-normal leading-[0.94] tracking-[-0.05em]">Claim <span className="text-accent">your name.</span></h1>}
+        <div className={`flex min-w-0 flex-col ${sheet ? "gap-5" : "gap-5 min-[720px]:gap-7"}`}>
+          {!sheet && <div className="max-[719px]:hidden embed:hidden"><Kicker>REGISTER</Kicker></div>}
+          {!sheet && <h1 className="m-0 text-[36px] font-normal leading-[0.94] tracking-[-0.05em] embed:hidden min-[720px]:text-[clamp(52px,7.2vw,104px)]">Claim <span className="text-accent">your name.</span></h1>}
 
           <div className={`field flex items-center gap-2 p-2 ${sheet ? "h-[56px]" : "h-[64px] min-[720px]:h-[76px]"}`}>
             <input value={input} onChange={(e) => { setInput(e.target.value); setPhase("form"); setPending(null); }} placeholder="yourname" aria-label="Name"
@@ -183,16 +183,16 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
           )}
 
           {(!name || available !== false || phase !== "form") && (
-            <div className={`flex flex-col gap-[30px] ${sheet ? "" : "glass p-5 min-[720px]:p-[30px]"}`}>
+            <div className={`flex flex-col gap-5 min-[720px]:gap-[30px] ${sheet ? "" : "glass p-5 min-[720px]:p-[30px]"}`}>
               {/* 3-node stepper */}
               <div className="relative">
                 <div className="absolute left-[21px] right-[21px] top-5 h-[2px] bg-white/14" />
                 <div className="absolute left-[21px] top-5 h-[2px] bg-accent shadow-[0_0_10px_rgba(255,106,61,.7)] transition-[width] duration-500" style={{ width: `calc((100% - 42px) * ${pct / 100})` }} />
                 <ol className="relative flex justify-between">
                   {["Commit", "Wait ~60s", "Register"].map((t, i) => (
-                    <li key={t} className={`flex flex-col gap-[10px] ${i === 0 ? "items-start" : i === 2 ? "items-end" : "items-center"}`}>
+                    <li key={t} className={`flex flex-col gap-2 min-[720px]:gap-[10px] ${i === 0 ? "items-start" : i === 2 ? "items-end" : "items-center"}`}>
                       <span className="rounded-full" style={{ background: "#0c1596" }}><CalloutNode active={stepOn[i]} className={stepOn[i] ? "" : "!border-white/50"} /></span>
-                      <span className="mono text-[12px] tracking-[.06em] text-faint">0{i + 1}</span>
+                      <span className="mono text-[12px] tracking-[.06em] text-faint max-[719px]:hidden">0{i + 1}</span>
                       <span className="text-[15px] min-[720px]:text-[16px]">{t}</span>
                     </li>
                   ))}
@@ -200,8 +200,8 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
               </div>
 
               {phase === "form" && (
-                <div className="flex flex-col gap-[26px]">
-                  <div className="grid gap-6 min-[720px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                <div className="flex flex-col gap-5 min-[720px]:gap-[26px]">
+                  <div className="grid gap-4 min-[720px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] min-[720px]:gap-6">
                     <div className="flex flex-col gap-[10px]">
                       <span className="mono text-[12px] tracking-[.06em] text-faint">YEARS</span>
                       <div className="grid grid-cols-5 gap-[6px]">{[1, 2, 3, 5, 10].map((y) => <Seg key={y} active={years === y} onClick={() => setYears(y)}>{y}</Seg>)}</div>
@@ -235,7 +235,7 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
                     )}
                   </div>
 
-                  <div className="flex flex-col gap-6 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between">
+                  <div className="flex flex-col gap-4 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between min-[720px]:gap-6">
                     <div className="flex flex-col gap-[6px]">
                       <span className="mono text-[12px] tracking-[.06em] text-faint">TOTAL</span>
                       <span className="text-[clamp(40px,4vw,56px)] leading-none tracking-[-0.04em]">{name ? price?.label ?? "…" : "—"}</span>
@@ -267,7 +267,7 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
               {phase === "done" && name && (
                 <div className="flex flex-col gap-6 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between">
                   <div className="flex flex-col gap-3">
-                    <span className="break-all text-[clamp(36px,4vw,56px)] leading-none tracking-[-0.04em]"><span className="text-accent">{name}</span> is yours.</span>
+                    <span className="text-[clamp(36px,4vw,56px)] leading-none tracking-[-0.04em]"><span className="break-all text-accent">{name}</span> is&nbsp;yours.</span>
                     <span className="max-w-[520px] text-[17px] leading-[1.5] text-muted">It resolves on every EVM chain and shows its card on OpenSea. Make it your wallet&rsquo;s primary name so apps show it instead of 0x….</span>
                   </div>
                   <CtaButton tall href={`/name/?n=${encodeURIComponent(name)}`}>Manage {name}</CtaButton>
@@ -281,7 +281,7 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
           <p className="mono max-w-[760px] text-[12px] leading-[1.6] text-faint">Two transactions: a commit, then the register about a minute later, so nobody can front-run your name. You can close {sheet ? "this window" : "this page"} in between; it resumes {sheet ? "when you search the name again" : "here"}.</p>
         </div>
 
-        {!sheet && <aside className="flex flex-col gap-4 min-[1100px]:pt-[150px]">
+        {!sheet && <aside className="flex flex-col gap-4 embed:hidden min-[1100px]:pt-[150px]">
           <NameCard name={name ?? "yourname.asi"} className="w-full max-w-[380px] shadow-[0_40px_100px_rgba(0,0,0,.5)]" />
           <dl className="flex max-w-[380px] flex-col text-[15px]">
             {[["Token", "Wrapped ERC-1155"], ["Card art", "Onchain SVG"], ["Contracts owned by", "2-of-3 Safe"]].map(([k, v], i) => (

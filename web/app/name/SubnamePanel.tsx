@@ -5,7 +5,7 @@ import { useState } from "react";
 import { encodeFunctionData, getAddress, isAddress, parseAbi, zeroAddress, type Address } from "viem";
 import { namehash, normalizeAsiName, type TxRequest } from "@asi-names/sdk";
 import { asi, C, publicClient, shortAddr } from "@/lib/asi";
-import { CtaButton, Seg } from "@/components/Polish";
+import { Chevron, CtaButton, Seg } from "@/components/Polish";
 
 const wrapperAbi = parseAbi([
   "function setSubnodeRecord(bytes32 parentNode, string label, address owner, address resolver, uint64 ttl, uint32 fuses, uint64 expiry) returns (bytes32)",
@@ -36,6 +36,7 @@ function subnameOf(label: string, parent: string): { name: string; label: string
 }
 
 export function SubnamePanel({ name, me, busy, run }: Props) {
+  const [open, setOpen] = useState(false); // folded until asked for: most owners never make one
   const [label, setLabel] = useState("");
   const [ownerMode, setOwnerMode] = useState<"me" | "other">("me");
   const [ownerIn, setOwnerIn] = useState("");
@@ -76,11 +77,15 @@ export function SubnamePanel({ name, me, busy, run }: Props) {
   const input = "mono h-12 w-full rounded-[6px] border border-white/22 bg-transparent px-3 text-[15px] text-white outline-none placeholder:text-faint focus:border-white";
   return (
     <div className="glass flex flex-col gap-4 p-6 text-[16px] leading-relaxed text-muted min-[720px]:p-[30px]">
-      <div className="flex items-center justify-between gap-3">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex items-center justify-between gap-3 text-left">
         <span className="text-[22px] text-white">Subnames</span>
-        <span className="mono text-[12px] tracking-[.06em] text-faint">GAS ONLY · NO FEE</span>
-      </div>
-      <p>Give an agent, a teammate or a service its own name under <b className="text-white">{name}</b>. A subname resolves on every EVM chain like any .asi name and costs only Ethereum gas.</p>
+        <span className="flex items-center gap-3">
+          <span className="mono text-[12px] tracking-[.06em] text-faint">GAS ONLY · NO FEE</span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-[4px] bg-white/8"><Chevron up={open} /></span>
+        </span>
+      </button>
+      <p>Give an agent, a teammate or a service its own name under <b className="text-white">{name}</b>.{open && " A subname resolves on every EVM chain like any .asi name and costs only Ethereum gas."}</p>
+      {open && <>
 
       <label className="flex flex-col gap-2">
         <span className="mono text-[12px] tracking-[.06em] text-faint">LABEL</span>
@@ -120,6 +125,7 @@ export function SubnamePanel({ name, me, busy, run }: Props) {
         The subname is created owned by this wallet, gets its address record, and {ownerMode === "other" ? "is then sent to the owner you chose" : "stays with this wallet"}.
         No fuses are burned, so the owner of {name} can still replace or take back the subname, and it expires when {name} does. Only give subnames to wallets that trust you with that.
       </p>
+      </>}
     </div>
   );
 }

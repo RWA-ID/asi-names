@@ -106,7 +106,7 @@ export function Chip({ children, variant = "muted" }: { children: ReactNode; var
 export function Seg({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-pressed={active} onClick={onClick}
-      className={`rounded-[6px] border py-[14px] text-center text-[17px] transition-colors ${active ? "border-accent bg-accent/16 text-white" : "border-white/20 text-muted hover:border-white/50"}`}>
+      className={`rounded-[6px] border py-[11px] text-center text-[16px] transition-colors min-[720px]:py-[14px] min-[720px]:text-[17px] ${active ? "border-accent bg-accent/16 text-white" : "border-white/20 text-muted hover:border-white/50"}`}>
       {children}
     </button>
   );

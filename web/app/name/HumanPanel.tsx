@@ -5,7 +5,7 @@ import type { Address } from "viem";
 import { selfAgentLinkTexts, type HumanProof, type SelfNetwork, type TxRequest } from "@asi-names/sdk";
 import { asi, resolverStep, shortAddr } from "@/lib/asi";
 import { isTestnet, selfAgentsOf, selfRegistrationStatus, startSelfRegistration, type SelfAgentHint, type SelfSession } from "@/lib/self";
-import { CtaButton, fmtLong } from "@/components/Polish";
+import { Chevron, CtaButton, fmtLong } from "@/components/Polish";
 
 type Props = {
   name: string;
@@ -194,8 +194,12 @@ export function HumanPanel({ name, owner, wrapped, network, human, busy, run, re
     <>
       <p>Prove a real person holds this name, without revealing who. The <a className="text-accent underline" href={SELF_DOCS} target="_blank" rel="noopener noreferrer">Self app</a> reads
         {test ? " a mock passport" : " your passport's chip"} on your phone and proves it in zero knowledge. Free, no gas for the proof; linking is one Ethereum transaction.</p>
-      <HowTo test={test} />
-      <StorePills />
+      <details className="group">
+        <summary className="mono flex list-none items-center gap-2 text-[12px] tracking-[.06em] text-faint [&::-webkit-details-marker]:hidden">
+          HOW IT WORKS <span className="transition-transform group-open:rotate-180"><Chevron color="#aab3ff" /></span>
+        </summary>
+        <div className="mt-4 flex flex-col gap-4"><HowTo test={test} /><StorePills /></div>
+      </details>
       {hints && hints.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {hints.map((h) => (

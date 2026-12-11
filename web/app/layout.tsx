@@ -23,7 +23,13 @@ export const viewport: Viewport = { themeColor: "#04062e", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${hanken.variable} ${mono.variable}`}>
+    // suppressHydrationWarning: the script below may add the "embed" class before React hydrates.
+    <html lang="en" className={`${hanken.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Inside a frame (a wallet's app browser: Instant Wallet, Safe{Wallet}): mark it before the
+            first paint so the embed: styles (no footer, no hero) never flash. */}
+        <script dangerouslySetInnerHTML={{ __html: "try{if(window.self!==window.top)document.documentElement.classList.add('embed')}catch(e){document.documentElement.classList.add('embed')}" }} />
+      </head>
       <body><Providers>{children}</Providers></body>
     </html>
   );

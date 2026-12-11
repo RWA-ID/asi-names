@@ -8,7 +8,7 @@ export function PageShell({ children, title, kicker, wide = false }: { children:
     <>
       <Nav />
       {wide ? (
-        <main className="relative z-10 mb-24 px-4 pt-6 min-[720px]:px-7 min-[720px]:pt-10">{children}</main>
+        <main className="relative z-10 mb-24 px-4 pt-6 embed:mb-8 embed:pt-4 min-[720px]:px-7 min-[720px]:pt-10">{children}</main>
       ) : (
         <main className="relative z-10 mx-auto mb-24 max-w-[1100px] px-4 pt-10 md:px-7">
           {kicker && <div className="mono mb-3 text-[13px] tracking-[.08em] text-faint">{kicker}</div>}
@@ -16,7 +16,8 @@ export function PageShell({ children, title, kicker, wide = false }: { children:
           <div className="mt-10">{children}</div>
         </main>
       )}
-      <Footer />
+      {/* In a wallet's frame the site footer is noise: the wallet is the navigation. */}
+      <div className="embed:hidden"><Footer /></div>
     </>
   );
 }

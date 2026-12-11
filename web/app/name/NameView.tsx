@@ -37,6 +37,7 @@ export function NameView() {
   const [info, setInfo] = useState<Info | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [tab, setTab] = useState<"records" | "renew" | null>(null);
+  const [allChains, setAllChains] = useState(false);
   const [primary, setPrimary] = useState<string | null>(null);
   const [renewPrice, setRenewPrice] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -90,6 +91,7 @@ export function NameView() {
   const tokenId = BigInt(namehash(name)).toString();
   const tokenHex = `0x${BigInt(namehash(name)).toString(16)}`;
   const isPrimary = !!primary && primary === name;
+  const sameEverywhere = !!info && !!info.addrs[1] && CHAINS.every(([id]) => info.addrs[id] && getAddress(info.addrs[id]!) === getAddress(info.addrs[1]!));
   const dot = name.lastIndexOf(".asi");
   const sld = name.split(".").length === 2;
 
@@ -120,9 +122,9 @@ export function NameView() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-12 min-[1100px]:grid-cols-[400px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-8 min-[720px]:gap-12 min-[1100px]:grid-cols-[400px_minmax(0,1fr)]">
       <aside className="order-2 flex flex-col gap-3 min-[1100px]:order-1">
-        <NameCard name={name} className="w-full max-w-[400px] shadow-[0_40px_100px_rgba(0,0,0,.5)]" />
+        <NameCard name={name} className="w-full max-w-[400px] shadow-[0_40px_100px_rgba(0,0,0,.5)] embed:hidden" />
         {info?.wrapped && (
           <a className="btn-ghost flex h-[60px] max-w-[400px] items-center gap-[10px] px-4 text-[16px]" target="_blank" rel="noopener noreferrer" href={`https://opensea.io/assets/ethereum/${C.nameWrapper}/${tokenId}`}><OpenSeaLogo size={20} /> View on OpenSea</a>
         )}
@@ -140,8 +142,8 @@ export function NameView() {
       </aside>
 
       <div className="order-1 flex min-w-0 flex-col gap-5 min-[1100px]:order-2">
-        <div className="flex flex-col gap-[22px] pb-2">
-          <h1 className="m-0 break-all text-[clamp(52px,8.3vw,120px)] font-normal leading-[0.9] tracking-[-0.05em]">
+        <div className="flex flex-col gap-4 pb-1 min-[720px]:gap-[22px] min-[720px]:pb-2">
+          <h1 className="m-0 break-all text-[40px] font-normal leading-[0.9] tracking-[-0.05em] min-[720px]:text-[clamp(52px,8.3vw,120px)]">
             {dot > 0 ? <>{name.slice(0, dot)}<span className="text-accent">.asi</span></> : name}
           </h1>
           {!info && !loadErr && <div className="mono text-faint">Reading Ethereum…</div>}
@@ -174,21 +176,21 @@ export function NameView() {
 
         {info?.owner && !info.reserved && (
           <>
-            <div className="grid grid-cols-1 gap-[10px] min-[720px]:grid-cols-3">
+            <div className="grid grid-cols-3 gap-2 min-[720px]:gap-[10px]">
               {ACTIONS.map((a) => {
                 const locked = a.ownerOnly && connected && !mine;
                 const on = (a.key === "primary" && isPrimary) || tab === a.key;
                 return (
                   <button key={a.key} type="button" disabled={locked || busy} onClick={() => act(a.key)} aria-pressed={on}
-                    className={`glass group flex h-[132px] flex-col justify-between p-[22px] text-left transition-[background-color,translate,outline-color] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${on ? "outline outline-1 outline-[rgba(255,106,61,.5)]" : "enabled:hover:-translate-y-[2px] enabled:hover:bg-[rgba(50,62,170,.5)] enabled:hover:outline enabled:hover:outline-1 enabled:hover:outline-white/30"}`}>
+                    className={`glass group flex h-[60px] flex-col items-center justify-center p-2 text-center min-[720px]:h-[132px] min-[720px]:items-stretch min-[720px]:justify-between min-[720px]:p-[22px] min-[720px]:text-left transition-[background-color,translate,outline-color] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${on ? "outline outline-1 outline-[rgba(255,106,61,.5)]" : "enabled:hover:-translate-y-[2px] enabled:hover:bg-[rgba(50,62,170,.5)] enabled:hover:outline enabled:hover:outline-1 enabled:hover:outline-white/30"}`}>
                     <span className="flex items-start justify-between gap-3">
-                      <span className="text-[22px]">{a.t}</span>
-                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] transition-colors ${on ? "bg-accent" : "bg-white/8 group-enabled:group-hover:bg-white/20"}`}>
+                      <span className="text-[15px] leading-tight min-[720px]:text-[22px]">{a.t}</span>
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] transition-colors max-[719px]:hidden ${on ? "bg-accent" : "bg-white/8 group-enabled:group-hover:bg-white/20"}`}>
                         {a.key === "primary" && isPrimary ? <svg width="12" height="9" viewBox="0 0 12 9" aria-hidden><path d="M1 4.5l3.5 3.5L11 1" stroke="#04062e" strokeWidth="1.6" fill="none" /></svg>
                           : tab === a.key ? <Chevron up color="#04062e" /> : <Arrow />}
                       </span>
                     </span>
-                    <span className="mono text-[12px] text-faint">{locked ? "Owner only" : !connected ? "Connect a wallet" : a.d}</span>
+                    <span className="mono text-[12px] text-faint max-[719px]:text-[10px] max-[719px]:leading-tight">{locked ? "Owner only" : !connected ? "Connect wallet" : <><span className="max-[719px]:hidden">{a.d}</span>{a.key === "primary" && isPrimary && <span className="text-[#9dffc8] min-[720px]:hidden">SET</span>}</>}</span>
                   </button>
                 );
               })}
@@ -218,20 +220,36 @@ export function NameView() {
             <div className="grid grid-cols-1 gap-[10px] min-[1100px]:grid-cols-2">
               <div className="glass p-6">
                 <div className="mb-2 flex justify-between gap-3"><span className="mono text-[12px] tracking-[.06em] text-faint">ADDRESSES</span><span className="mono text-[12px] text-faint">resolves everywhere</span></div>
+                {sameEverywhere && !allChains ? (
+                  <div className="flex flex-col gap-3 border-b border-white/8 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex -space-x-[6px]" aria-hidden>{CHAINS.map(([id, , logo]) => <img key={id} src={logo} alt="" className={`h-[22px] w-[22px] rounded-full bg-white ring-2 ring-[#0c1596] ${id === 1 ? "object-contain p-[3px]" : "object-cover"}`} />)}</span>
+                      <span className="mono text-[13px] text-muted" title={info.addrs[1]!}>{shortAddr(info.addrs[1]!)}</span>
+                    </div>
+                    <span className="text-[15px]">Same address on all {CHAINS.length} chains <button type="button" onClick={() => setAllChains(true)} className="text-accent underline underline-offset-2">Show chains</button></span>
+                  </div>
+                ) : (
                 <ul>{CHAINS.map(([id, label, logo]) => (
                   <li key={id} className="flex items-center justify-between gap-3 border-b border-white/8 py-3">
                     <span className="flex items-center gap-[10px] text-[16px]"><img src={logo} alt="" className={`h-[22px] w-[22px] rounded-full bg-white ${id === 1 ? "object-contain p-[3px]" : "object-cover"}`} />{label}</span>
                     <span className="mono text-[13px] text-muted" title={info.addrs[id] ?? undefined}>{info.addrs[id] ? shortAddr(info.addrs[id]) : "—"}</span>
                   </li>))}
                 </ul>
+                )}
                 <p className="mono pt-3 text-[12px] text-faint">Every other EVM chain uses the same default address.</p>
               </div>
               <div className="glass p-6">
                 <div className="mb-2 flex justify-between gap-3"><span className="mono text-[12px] tracking-[.06em] text-faint">RECORDS</span><span className="mono text-[12px] text-faint">written by the owner</span></div>
-                <ul>{TEXTS.map(([k, label]) => (
+                {!TEXTS.some(([k]) => info.texts[k]) && (
+                  <div className="flex items-center justify-between gap-3 border-b border-white/8 py-3 text-[15px] text-muted">
+                    No records yet.
+                    {mine && <button type="button" disabled={busy} onClick={() => act("records")} className="text-accent underline underline-offset-2">Add records</button>}
+                  </div>
+                )}
+                <ul>{TEXTS.filter(([k]) => info.texts[k]).map(([k, label]) => (
                   <li key={k} className="flex items-center justify-between gap-3 border-b border-white/8 py-3">
                     <span className="shrink-0 text-[16px]">{label}</span>
-                    <span className="min-w-0 truncate text-right text-[15px] text-muted" title={info.texts[k] ?? undefined}>{info.texts[k] ?? "—"}</span>
+                    <span className="min-w-0 truncate text-right text-[15px] text-muted" title={info.texts[k]!}>{info.texts[k]}</span>
                   </li>))}
                 </ul>
                 <p className="mono truncate pt-3 text-[12px] text-faint" title={info.site ?? undefined}>IPFS site · {info.site ?? "none"}</p>
