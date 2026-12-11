@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "asi-names": {
+      "type": "http",
+      "url": "https://mcp.asinames.xyz/mcp"
+    }
+  }
+}

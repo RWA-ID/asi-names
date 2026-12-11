@@ -1,0 +1,14 @@
+{
+  "name": "asi-names",
+  "version": "0.1.0",
+  "description": ".asi names for AI agents via the hosted ASI Names MCP server at mcp.asinames.xyz. Look up, register and manage .asi names on Ethereum mainnet: one name that resolves to an agent's address on every EVM chain, with text records, an IPFS website, ERC-8004 agent attestation and proof of human. Read-only lookups are free; every write comes back as an unsigned transaction for the user's own wallet. No account or API key.",
+  "author": {
+    "name": "ASI Names",
+    "url": "https://asinames.xyz"
+  },
+  "homepage": "https://asinames.xyz/developers",
+  "repository": "https://github.com/RWA-ID/asi-names",
+  "license": "MIT",
+  "keywords": [".asi", "asi names", "asinames", ".asi name", "asi name registration"],
+  "logo": "assets/logo.png"
+}
