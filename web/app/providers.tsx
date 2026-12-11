@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { WagmiProvider } from "wagmi";
-import { disconnect } from "wagmi/actions";
+import { connect, disconnect, getConnection } from "wagmi/actions";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createAppKit } from "@reown/appkit/react";
 import { mainnet } from "@reown/appkit/networks";
@@ -46,8 +46,23 @@ if (typeof window !== "undefined") {
   });
 }
 
+/**
+ * Opened as a Safe App in a frame: connect to the Safe that opened us. AppKit does this by itself
+ * only under app.safe.global; Instant Wallet (instantwallet.io) frames us too. The Safe connector
+ * gives up within milliseconds when the parent doesn't answer the Safe Apps SDK, so in any other
+ * frame, and outside one, this is a no-op and the usual Connect wallet button stays.
+ */
+function useSafeAppConnect() {
+  useEffect(() => {
+    if (window.parent === window || getConnection(config).status === "connected") return;
+    const safe = config.connectors.find((c) => c.type === "safe");
+    if (safe) connect(config, { connector: safe }).catch(() => {});
+  }, []);
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } }));
+  useSafeAppConnect();
   return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={qc}>{children}</QueryClientProvider>

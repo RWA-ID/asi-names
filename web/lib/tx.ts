@@ -1,15 +1,19 @@
 "use client";
 import { useCallback, useState } from "react";
-import type { Hash } from "viem";
+import { createPublicClient, custom, type Hash } from "viem";
+import { mainnet } from "viem/chains";
 import type { TxRequest } from "@asi-names/sdk";
 import { publicClient } from "./asi";
 import { useWallet } from "./wallet";
 
-export type StepState = { description: string; status: "pending" | "signing" | "mining" | "done" | "failed"; hash?: Hash; error?: string };
+export type StepState = { description: string; status: "pending" | "signing" | "mining" | "done" | "failed"; hash?: Hash; error?: string; safe?: boolean };
+
+/** A Safe may need other owners to sign before it executes: wait up to a day (the commit's limit). */
+const SAFE_WAIT_MS = 24 * 60 * 60 * 1000;
 
 /** Send prepared steps in order with the connected wallet; every receipt is checked. */
 export function useSteps() {
-  const { walletClient: wallet, address } = useWallet();
+  const { walletClient: wallet, address, provider, safe } = useWallet();
   const [steps, setSteps] = useState<StepState[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -36,8 +40,18 @@ export function useSteps() {
           state[i] = { ...state[i]!, status: "failed", error: /reject|denied/i.test(msg) ? "You rejected the transaction in your wallet." : msg };
           setSteps([...state]); return false;
         }
-        state[i] = { ...state[i]!, status: "mining", hash }; setSteps([...state]);
-        const rc = await publicClient.waitForTransactionReceipt({ hash });
+        // In a Safe the hash is the Safe transaction's id: only the Safe's own provider maps it to the
+        // executed transaction, so wait through it. No hash link until the real one is known.
+        state[i] = { ...state[i]!, status: "mining", hash: safe ? undefined : hash, safe }; setSteps([...state]);
+        let rc;
+        try {
+          rc = safe && provider
+            ? await createPublicClient({ chain: mainnet, transport: custom(provider) }).waitForTransactionReceipt({ hash, timeout: SAFE_WAIT_MS, pollingInterval: 5_000 })
+            : await publicClient.waitForTransactionReceipt({ hash });
+        } catch (e) {
+          state[i] = { ...state[i]!, status: "failed", error: safe ? "The Safe hasn't executed this transaction yet. Check its queue, then try again." : (e as Error).message };
+          setSteps([...state]); return false;
+        }
         if (rc.status !== "success") {
           state[i] = { ...state[i]!, status: "failed", error: "The transaction was mined but reverted." };
           setSteps([...state]); return false;
@@ -48,7 +62,7 @@ export function useSteps() {
     } finally {
       setBusy(false);
     }
-  }, [wallet, address]);
+  }, [wallet, address, provider, safe]);
 
   return { run, steps, busy, reset: () => setSteps([]) };
 }
