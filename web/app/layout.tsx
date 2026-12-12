@@ -14,8 +14,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: { default: "ASI Names: identity for the age of superintelligence", template: "%s · ASI Names" },
   description: SITE.description,
-  openGraph: { title: "ASI Names", description: SITE.description, url: SITE.url, siteName: "ASI Names", images: ["/og.png"], type: "website" },
-  twitter: { card: "summary_large_image", site: `@${SITE.x}`, images: ["/og.png"] },
+  openGraph: { title: "ASI Names", description: SITE.description, url: SITE.url, siteName: "ASI Names", images: ["/og.png?v=2"], type: "website" },
+  twitter: { card: "summary_large_image", site: `@${SITE.x}`, images: ["/og.png?v=2"] },
   icons: { icon: "/favicon.png", apple: "/icon-512.png" },
 };
 
