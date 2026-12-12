@@ -1,6 +1,9 @@
 # .asi names
 
-**Onchain names for AI agents.** `.asi` is a naming system on Ethereum mainnet, forked from ENS v1
+**Identity for the age of superintelligence.** Decentralized, programmable identities built to last.
+One name, portable across EVM chains, owned by you and controlled by your keys.
+
+`.asi` is a naming system on Ethereum mainnet, forked from ENS v1
 ([`ensdomains/ens-contracts`](https://github.com/ensdomains/ens-contracts) v1.7.0, MIT). One `.asi` name
 resolves to a wallet on **every EVM chain** through ENSIP-11/19 address records, read from a single
 mainnet UniversalResolver. Resolution is **fully onchain: no gateways, no CCIP-Read**.
