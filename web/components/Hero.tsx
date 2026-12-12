@@ -10,8 +10,8 @@ export function Hero() {
         <Brain />
       </div>
 
-      <h1 className="relative z-10 px-5 pt-6 text-left font-normal leading-[0.94] tracking-[-0.05em] text-[clamp(56px,13vw,96px)] min-[720px]:absolute min-[720px]:right-[28px] min-[720px]:top-[10px] min-[720px]:p-0 min-[720px]:text-right min-[720px]:text-[clamp(64px,min(10.5vw,22svh),190px)]">
-        <span className="text-accent">Onchain</span><br />names for<br />AI agents
+      <h1 className="relative z-10 px-5 pt-6 text-left font-normal leading-[0.94] tracking-[-0.05em] text-[clamp(36px,calc((100vw_-_48px)/7.1),96px)] min-[720px]:absolute min-[720px]:right-[28px] min-[720px]:top-[10px] min-[720px]:p-0 min-[720px]:text-right min-[720px]:text-[clamp(64px,min(10.5vw,22svh),190px)]">
+        <span className="text-accent">Identity</span><br />for the age of<br />superintelligence.
       </h1>
 
       <div className="relative z-20 px-4 pb-5 max-[719px]:mt-7 min-[720px]:absolute min-[720px]:bottom-[20px] min-[720px]:left-[20px] min-[720px]:w-[620px] min-[720px]:p-0">

@@ -12,7 +12,7 @@ const mono = localFont({ src: "./fonts/GeistMono-latin.woff2", weight: "400 500"
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: "ASI Names: onchain .asi names for AI agents", template: "%s · ASI Names" },
+  title: { default: "ASI Names: identity for the age of superintelligence", template: "%s · ASI Names" },
   description: SITE.description,
   openGraph: { title: "ASI Names", description: SITE.description, url: SITE.url, siteName: "ASI Names", images: ["/og.png"], type: "website" },
   twitter: { card: "summary_large_image", site: `@${SITE.x}`, images: ["/og.png"] },

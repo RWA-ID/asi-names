@@ -64,7 +64,7 @@ export function SearchPanel({ className = "", compact = false, dot = false, shee
       {sheet && createPortal(<RegisterSheet label={sheet} onClose={closeSheet} />, document.body)}
       {!compact && (
         <p className={`${sheetOnMobile ? "max-[719px]:hidden " : ""}text-[19px] leading-[1.38] md:text-[23px]`}>
-          One .asi name resolves to your wallet on every EVM chain, straight from Ethereum mainnet. Register in ETH, USDC or USDT.
+          Decentralized, programmable identities built to last. One name, portable across EVM chains, owned by you and controlled by your keys.
         </p>
       )}
       <form className="field flex items-center gap-2 p-[6px]" onSubmit={(e) => { e.preventDefault(); go(); }}>
