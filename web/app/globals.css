@@ -71,3 +71,13 @@ button:disabled { cursor: not-allowed; }
 .prose-legal li { margin: .25rem 0; }
 .prose-legal a { color: #ff6a3d; text-decoration: underline; text-underline-offset: 3px; }
 .prose-legal code { font-family: var(--font-mono); font-size: .85em; color: #c9d0ff; }
+
+/* Hero AI chip, lower right just under "superintelligence.". The PNG carries its own alpha (navy keyed out,
+   edges faded to zero), so no blend mode: a blend over the fixed body gradient tinted the whole box. */
+.hero-chip {
+  right: -2%; bottom: -4%;
+  width: clamp(560px, 50vw, 860px); aspect-ratio: 1400 / 964;
+  background: url("/hero/chip.png") center / contain no-repeat;
+  opacity: .85;
+}
+@media (max-width: 719px) { .hero-chip { display: none; } }
