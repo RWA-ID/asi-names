@@ -33,6 +33,9 @@ no keys and never signs**: every write comes back as ready-to-sign steps, each w
 | `list_names` | Lists the names a wallet holds, after checking each owner onchain, and flags unwrapped ones. |
 | `verify_human` | Proof of human: is the name backed by a passport-verified human (Self Agent ID on Celo)? True only while the name links to a Self agent (`records.self_agent` in `prepare_set_records`), its owner holds that agent, and the proof is fresh. `network: "celo-sepolia"` checks Self's testnet (mock passports). |
 | `list_human_names` | Every `.asi` name currently verified as human, each checked live like `verify_human`. |
+| `deploy_site` | Uploads a static website (index.html plus assets; base64 for images and fonts) to IPFS through asi.limo and returns its price for one year: $0.25 up to 10 MB, $0.50 up to 25 MB, $1 up to 50 MB, $2 up to 100 MB. Nothing is charged here; unpaid uploads are deleted after 30 minutes. Larger sites upload over HTTP: see https://asi.limo/api. |
+| `pay_site` | Pays for an uploaded site (or renews it, `renew: true`) with an x402 payment (USDC on Base, e.g. PayBox `pay_x402`'s `x_payment`) or an MPP credential (OUSD on Tempo). Never charges twice. Then `prepare_set_records` with `records.contenthash` makes it the name's website at `https://<name>.asi.limo`. |
+| `site_status` | Whether an uploaded site is unpaid, being paid or hosted, and until when. |
 | `send_transaction` | Broadcasts a signed step. Only .asi contracts, USDC/USDT approvals to the .asi wrapped registrar and a name approval to the NameWrapper are relayed. |
 
 ## Safeguards

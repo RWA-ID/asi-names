@@ -1,6 +1,6 @@
 {
   "name": "@asi-names/mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "MCP server for .asi names: AI agents check, register, renew and resolve .asi names (Ethereum mainnet, resolves on every EVM chain). Holds no keys; returns transactions to sign.",
   "license": "MIT",
   "type": "module",

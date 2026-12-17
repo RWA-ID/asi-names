@@ -43,7 +43,7 @@ import { mainnet } from "viem/chains";
 import { z } from "zod";
 import { completeSteps, type Step } from "./complete.js";
 
-export const VERSION = "0.1.4";
+export const VERSION = "0.1.5";
 
 export interface Env {
   RPC_URL?: string;
