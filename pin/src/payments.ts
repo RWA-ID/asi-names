@@ -78,13 +78,15 @@ const mpp = (env: Env) =>
   });
 
 /** A 402 that x402 and MPP clients both understand. */
-export async function paymentRequired(env: Env, charge: Charge, error?: string): Promise<Response> {
+export async function paymentRequired(env: Env, charge: Charge, error?: string, opts: { x402Only?: boolean } = {}): Promise<Response> {
   const body = {
     x402Version: 2,
     error: error ?? "Payment required",
     resource: { url: charge.url, description: charge.description, mimeType: "application/json" },
     accepts: rails(env).map((r) => requirements(env, r, charge.cents)),
   };
+  const headers: Record<string, string> = { "PAYMENT-REQUIRED": encodePaymentRequiredHeader(body as never), "Cache-Control": "no-store" };
+  if (opts.x402Only) return Response.json({ ...body, price_usd: usd(charge.cents), pay_with: railLabels(env).filter((r) => r.includes("x402")) }, { status: 402, headers });
   const challenge = await mpp(env).challenge.tempo.charge({
     amount: usd(charge.cents),
     description: charge.description,
@@ -102,6 +104,18 @@ export async function paymentRequired(env: Env, charge: Charge, error?: string):
 }
 
 // ---------------------------------------------------------------- reading a payment
+
+/** The amount an x402 payment header offers, in cents. Throws PaymentError when unreadable. */
+export function paidCents(req: Request): number {
+  try {
+    const p = decodePaymentSignatureHeader((req.headers.get("PAYMENT-SIGNATURE") ?? req.headers.get("X-PAYMENT"))!);
+    const atomic = Number(p.accepted.amount);
+    if (!Number.isInteger(atomic) || atomic % 10_000) throw new Error();
+    return atomic / 10_000;
+  } catch {
+    throw new PaymentError("The x402 payment header could not be read.");
+  }
+}
 
 /** null: the request carries no payment. */
 export function readPayment(env: Env, req: Request, charge: Charge): Payment | null {

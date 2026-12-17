@@ -29,7 +29,7 @@
     "MAX_TOTAL_FILES": "450",
     // USDG settles through x402Fi, which only pays the payout wallet of an x402Fi listing.
     // Turn on once this service is listed there with PAY_TO.
-    "USDG_ENABLED": "false"
+    "USDG_ENABLED": "true"
   },
   "observability": { "enabled": true }
   // secrets: PINATA_JWT, MPP_SECRET_KEY (32+ random bytes). Optional: BASE_RPC_URL.

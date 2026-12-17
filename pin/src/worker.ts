@@ -3,7 +3,7 @@
 // for 25 seconds, and nobody should pay before their files are safely stored.
 import { asiTransaction } from "./name.js";
 import { DRAFT_S, GRACE_S, MAX_DRAFT_BYTES, MAX_SITE_BYTES, MB, ORIGIN, TIERS, YEAR_S, now, priceCents, usd, type Env } from "./config.js";
-import { PaymentError, lookUp, paymentRequired, railLabels, readPayment, type Charge, type OpenPayment, type Payment } from "./payments.js";
+import { PaymentError, lookUp, paidCents, paymentRequired, railLabels, readPayment, type Charge, type OpenPayment, type Payment } from "./payments.js";
 import { isPinned, pin, unpin } from "./pinata.js";
 import { SiteError, readSite, type Totals } from "./site.js";
 import { Store } from "mppx/server";
@@ -45,6 +45,7 @@ function about(env: Env) {
       "POST /api/pin/{id}": "Pay for it.",
       "GET /api/pin/{id}": "Status.",
       "POST /api/pin/{id}/renew": "Pay for one more year, at the same price.",
+      "POST /api/site": "Upload and pay in one x402 request (USDC on Base or USDG on Robinhood Chain). Without a payment: 402 with the price for the body's size.",
     },
     rules: "Static websites only. No phishing, malware or anything illegal: such sites are removed without a refund. Very heavy traffic may be limited. Report abuse: contact@asi.limo",
     mcp: "https://mcp.asinames.xyz/mcp",
@@ -54,6 +55,19 @@ function about(env: Env) {
 // ---------------------------------------------------------------- POST /api/pin
 
 async function upload(req: Request, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const p = await store(req, url, env, ctx, MAX_SITE_BYTES);
+  if (p instanceof Response) return p;
+  return json(201, {
+    id: p.id, cid: p.cid, bytes: p.bytes, files: p.files, ...(p.name ? { name: p.name } : {}),
+    price_usd: usd(p.price_cents), hosted_for: "1 year", pay_with: railLabels(env),
+    pay_url: `${ORIGIN}/api/pin/${p.id}`,
+    pay_before: iso(p.expires_at),
+    next: "POST pay_url with an x402 or MPP client. Unpaid uploads are deleted at pay_before.",
+  });
+}
+
+/** Reads, checks and pins the upload as an unpaid draft. A Response is the error to send. */
+async function store(req: Request, url: URL, env: Env, ctx: ExecutionContext, cap: number): Promise<Response | Pin> {
   if (!req.body) return fail(400, "Send the site as a .tar.gz, .tar or JSON body. See https://asi.limo/api");
   const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
   if (env.UPLOADS && !(await env.UPLOADS.limit({ key: ip })).success) return fail(429, "Too many uploads. Wait a minute and try again.");
@@ -73,7 +87,7 @@ async function upload(req: Request, url: URL, env: Env, ctx: ExecutionContext): 
   const used = (await env.DB.prepare(
     "SELECT COALESCE(SUM(bytes), 0) AS bytes, COALESCE(SUM(files), 0) AS files, COALESCE(SUM(CASE WHEN status = 'draft' THEN bytes END), 0) AS drafts FROM pins WHERE status IN ('draft', 'settling', 'active')",
   ).first<{ bytes: number; files: number; drafts: number }>())!;
-  const room = Math.min(Number(env.MAX_TOTAL_MB) * MB - used.bytes, MAX_DRAFT_BYTES - used.drafts, MAX_SITE_BYTES);
+  const room = Math.min(Number(env.MAX_TOTAL_MB) * MB - used.bytes, MAX_DRAFT_BYTES - used.drafts, cap);
   const roomFiles = Number(env.MAX_TOTAL_FILES) - used.files;
   if (room < MB || roomFiles < 1) return fail(503, "Hosting is full right now. Nothing was charged. Try again later, or write to contact@asi.limo.");
 
@@ -96,13 +110,7 @@ async function upload(req: Request, url: URL, env: Env, ctx: ExecutionContext): 
   await env.DB.prepare("INSERT INTO pins (id, status, cid, bytes, files, price_cents, name, created_at, expires_at) VALUES (?, 'draft', ?, ?, ?, ?, ?, ?, ?)")
     .bind(id, cid, totals.bytes, totals.files, cents, name, t, t + DRAFT_S).run();
   ctx.waitUntil(warm(cid));
-  return json(201, {
-    id, cid, bytes: totals.bytes, files: totals.files, ...(name ? { name } : {}),
-    price_usd: usd(cents), hosted_for: "1 year", pay_with: railLabels(env),
-    pay_url: `${ORIGIN}/api/pin/${id}`,
-    pay_before: iso(t + DRAFT_S),
-    next: "POST pay_url with an x402 or MPP client. Unpaid uploads are deleted at pay_before.",
-  });
+  return (await getPin(env, id))!;
 }
 
 /** New content takes a while to be found on IPFS the first time: ask for it now, before a visitor does. */
@@ -152,7 +160,12 @@ async function pay(req: Request, env: Env, id: string, kind: Kind): Promise<Resp
     throw e;
   }
   if (!payment) return p.status === "settling" ? fail(409, SETTLING) : paymentRequired(env, charge);
+  return take(env, p, kind, payment, charge);
+}
 
+/** Charges `payment` for the draft (or renewal) `p`: verify, lock, settle, record. */
+async function take(env: Env, p: Pin, kind: Kind, payment: Payment, charge: Charge): Promise<Response> {
+  const id = p.id;
   // The same payment again (a lost reply, a retry): answer with what it bought.
   const prior = await env.DB.prepare("SELECT * FROM payments WHERE key = ?").bind(payment.key).first<PaymentRow>();
   if (prior) {
@@ -201,6 +214,60 @@ async function pay(req: Request, env: Env, id: string, kind: Kind): Promise<Resp
   }
   await finish(env, payment.key, id, kind, result.tx);
   return json(200, { ...describe((await getPin(env, id))!), payment: { tx: result.tx, usd: usd(p.price_cents), from: payment.payer } }, result.header ? Object.fromEntries([result.header]) : {});
+}
+
+// ---------------------------------------------------------------- POST /api/site (upload and pay at once)
+
+const tierFor = (cents: number) => TIERS.find((t) => t.cents === cents);
+const SITE_DESCRIPTION = `One year of IPFS hosting for a website, priced by size: ${TIERS.map((t) => `$${usd(t.cents)} up to ${t.maxMb} MB`).join(", ")}`;
+
+/**
+ * For x402 clients and marketplaces: one request carries the site and the payment. Without a
+ * payment it answers 402 with the price for the body's size (the lowest tier when unknown).
+ * A payment for a smaller tier than the site needs charges nothing and leaves a pay_url.
+ */
+async function uploadAndPay(req: Request, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const length = Number(req.headers.get("Content-Length") ?? 0);
+  const quoted = length > 0 && length <= MAX_SITE_BYTES ? priceCents(length) : TIERS[0].cents;
+  const charge = (cents: number): Charge => ({ url: `${ORIGIN}/api/site`, scope: "site", cents, description: SITE_DESCRIPTION });
+  if (!req.headers.get("PAYMENT-SIGNATURE") && !req.headers.get("X-PAYMENT")) {
+    return paymentRequired(env, charge(quoted), "Payment required. Send the site in this body: a .tar.gz, .tar or {\"files\": [...]} JSON (see https://asi.limo/api).", { x402Only: true });
+  }
+  let paid: number;
+  try {
+    paid = paidCents(req);
+  } catch (e) {
+    if (e instanceof PaymentError) return paymentRequired(env, charge(quoted), e.message, { x402Only: true });
+    throw e;
+  }
+  const tier = tierFor(paid);
+  if (!tier) return paymentRequired(env, charge(quoted), "Pay one of the listed prices.", { x402Only: true });
+  let payment: Payment;
+  try {
+    payment = readPayment(env, req, charge(paid))!;
+  } catch (e) {
+    if (e instanceof PaymentError) return paymentRequired(env, charge(quoted), e.message, { x402Only: true });
+    throw e;
+  }
+  // A retry of a request that already paid: answer with what it bought, without a new upload.
+  const prior = await env.DB.prepare("SELECT * FROM payments WHERE key = ?").bind(payment.key).first<PaymentRow>();
+  if (prior) {
+    if (prior.status !== "paid") return fail(409, SETTLING);
+    return json(200, { ...describe((await getPin(env, prior.pin_id))!), note: "This payment was already accepted." });
+  }
+  // Check the payment before taking the upload, so a bad one costs no storage.
+  const refusal = await payment.verify();
+  if (refusal) return paymentRequired(env, charge(quoted), refusal, { x402Only: true });
+
+  const p = await store(req, url, env, ctx, MAX_SITE_BYTES);
+  if (p instanceof Response) return p;
+  if (p.price_cents !== paid) {
+    return json(402, {
+      error: `The site is ${(p.bytes / MB).toFixed(1)} MB, so its price is $${usd(p.price_cents)}, not $${usd(paid)}. Nothing was charged. Pay pay_url before pay_before; the upload is kept until then.`,
+      id: p.id, cid: p.cid, price_usd: usd(p.price_cents), pay_url: `${ORIGIN}/api/pin/${p.id}`, pay_before: iso(p.expires_at),
+    });
+  }
+  return take(env, p, "new", payment, charge(paid));
 }
 
 const SETTLING = "A payment for this is being confirmed. Do not pay again: check the status with GET in a few minutes.";
@@ -262,6 +329,10 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
   const path = url.pathname.replace(/\/+$/, "");
   if (req.method === "OPTIONS") return new Response(null, { status: 204 });
   if (path === "/api" && req.method === "GET") return json(200, about(env));
+  if (path === "/api/site") {
+    if (req.method === "POST") return uploadAndPay(req, url, env, ctx);
+    return req.method === "GET" ? json(200, about(env)) : fail(405, "Use POST with the site as the body.");
+  }
   if (path === "/api/pin") {
     if (req.method === "POST") return upload(req, url, env, ctx);
     return req.method === "GET" ? json(200, about(env)) : fail(405, "Use POST to upload a site.");

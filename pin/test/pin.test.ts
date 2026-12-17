@@ -269,6 +269,40 @@ describe("upload and pay", () => {
   });
 });
 
+describe("upload and pay in one request (/api/site)", () => {
+  const send = (body: BodyInit, p?: string) => call("/api/site", { method: "POST", body, headers: p ? { "PAYMENT-SIGNATURE": p } : {} });
+  it("402 without a payment, x402 only, priced by size", async () => {
+    const r = await send(site([HOME]));
+    expect(r.status).toBe(402);
+    expect(r.headers.get("WWW-Authenticate")).toBeNull();
+    expect(JSON.parse(atob(r.headers.get("PAYMENT-REQUIRED")!)).accepts[0]).toMatchObject({ amount: "250000" });
+    expect(pinned.size).toBe(0);
+  });
+  it("uploads and charges once", async () => {
+    const p = proof({}, {});
+    const r = await send(site([HOME]), p);
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as any).status).toBe("active");
+    expect(settles).toBe(1);
+    expect((await send(site([HOME]), p)).status).toBe(200); // retry: same answer
+    expect(settles).toBe(1);
+  });
+  it("a bad payment costs no storage", async () => {
+    verify = () => ({ isValid: false, invalidReason: "insufficient_funds" });
+    expect((await send(site([HOME]), proof())).status).toBe(402);
+    expect(pinned.size).toBe(0);
+  });
+  it("paid too little for the size: nothing charged, pay_url left", async () => {
+    const big = site([HOME, { path: "a.txt", content: "z".repeat(11 * MB) }]);
+    const r = await send(big, proof());
+    expect(r.status).toBe(402);
+    const b = (await r.json()) as any;
+    expect(b).toMatchObject({ price_usd: "0.50" });
+    expect(b.pay_url).toContain(b.id);
+    expect(settles).toBe(0);
+  });
+});
+
 describe("limits and cleanup", () => {
   it("stops uploads before the Pinata plan is full", async () => {
     env.MAX_TOTAL_FILES = "1";

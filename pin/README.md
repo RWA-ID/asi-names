@@ -10,8 +10,12 @@ year. Point a `.asi` name at it and it opens at `https://<name>.asi.limo`.
 | up to 50 MB | $1.00 |
 | up to 100 MB | $2.00 |
 
-Pay with USDC on Base (x402) or OUSD on Tempo (MPP). USDG on Robinhood Chain (x402) is built
-in and switched off until this service is listed on x402Fi (`USDG_ENABLED`).
+Pay with USDC on Base or USDG on Robinhood Chain (x402), or OUSD on Tempo (MPP). USDG settles
+through x402Fi, which only pays the payout wallet of an x402Fi listing (`USDG_ENABLED`).
+
+x402 clients can also upload and pay in one request: `POST https://asi.limo/api/site` with the
+site as the body and the payment header. Without a payment it answers 402 with the price for the
+body's size. (MPP can't do this: its signed payments last 25 seconds.)
 
 ## Use it
 
