@@ -5,9 +5,6 @@ import { SearchPanel } from "./SearchPanel";
 export function Hero() {
   return (
     <section className="relative overflow-hidden max-[719px]:min-h-[calc(100svh-92px)] min-[720px]:h-[clamp(760px,100svh,1000px)]">
-      {/* AI chip glowing in the background, just below "superintelligence." (behind the brain and the text; 720px+ only) */}
-      <div aria-hidden className="hero-chip pointer-events-none absolute z-0" />
-
       {/* Brain (720px+ only): body framed in the upper part so the SearchPanel only covers the hanging cables */}
       <div className="pointer-events-none absolute z-0 hidden min-[720px]:block min-[720px]:max-[1099px]:right-[96px] min-[720px]:max-[1099px]:top-[40px] min-[720px]:max-[1099px]:h-[560px] min-[720px]:max-[1099px]:w-[800px] min-[720px]:max-[1099px]:opacity-60 min-[1100px]:left-[-56px] min-[1100px]:top-0 min-[1100px]:h-[700px] min-[1100px]:w-[1000px]">
         <Brain />
