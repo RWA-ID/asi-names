@@ -51,7 +51,7 @@ button:disabled { opacity: .6; cursor: default; }
 .msg { margin: 12px 0 0; color: #fff; }
 .msg:empty { display: none; }
 
-.cols { display: grid; gap: 40px clamp(32px, 6vw, 80px); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px clamp(32px, 6vw, 80px); }
 .donate { display: grid; gap: 32px; padding-inline: clamp(20px, 4vw, 48px); background: rgba(4, 6, 46, .55); border-radius: 6px; scroll-margin-top: 16px; }
 .donate img { width: 232px; height: 232px; border-radius: 6px; }
 .label { margin-bottom: 4px; }
@@ -59,8 +59,21 @@ button:disabled { opacity: .6; cursor: default; }
 #give { margin-top: 24px; }
 .fine { margin: 24px 0 0; font-size: 16px; }
 .mail { color: #fff; font-size: clamp(20px, 2.4vw, 26px); }
+.hosting { scroll-margin-top: 16px; }
+.kicker { margin-bottom: 8px; font: 500 14px/1.4 GeistMono, ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #ff6a3d; }
+h3 { margin: 0 0 12px; font-weight: 500; font-size: 20px; }
+p + h3, ul + h3 { margin-top: 28px; }
+.tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 32px 0 48px; padding: 0; list-style: none; }
+.tiers li { margin: 0; padding: 20px; background: rgba(4, 6, 46, .55); border: 1px solid rgba(255, 255, 255, .14); border-radius: 6px; }
+.tiers b { display: block; font-weight: 400; font-size: clamp(30px, 3.6vw, 40px); letter-spacing: -.02em; line-height: 1.1; }
+.tiers span { color: #c9d0ff; font-size: 16px; }
+pre { margin: 8px 0 0; padding: 16px 18px; overflow-x: auto; background: rgba(4, 6, 46, .7); border: 1px solid rgba(255, 255, 255, .14); border-radius: 6px; }
+pre code { white-space: pre; font-size: 15px; }
+.links { margin: 0 0 16px; padding: 0; list-style: none; }
+.links li { margin: 0 0 10px; padding: 0; }
+.links span { display: block; overflow-wrap: anywhere; font-size: 15px; color: #8a94e0; }
 @media (min-width: 800px) {
-  .cols { grid-template-columns: 1fr 1fr; }
+  .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .donate { grid-template-columns: 1fr auto; align-items: start; }
 }
 

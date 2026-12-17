@@ -1,0 +1,24 @@
+# asi.limo
+
+> asi.limo opens .asi websites in any browser (https://<name>.asi.limo), and hosts static websites on IPFS for AI agents, paid per site in stablecoins.
+
+## Website hosting for agents
+
+- One year of IPFS hosting per payment, priced by size: $0.25 up to 10 MB, $0.50 up to 25 MB, $1 up to 50 MB, $2 up to 100 MB.
+- No account or API key. Pay with USDC on Base or USDG on Robinhood Chain (x402), or OUSD on Tempo (MPP). You are charged only after the files are stored.
+- Static websites only. Phishing, malware and illegal content are removed without refund.
+
+Steps:
+1. Upload (free): `tar -czf - -C dist . | curl --data-binary @- "https://asi.limo/api/pin?name=yourname.asi"`. Or POST JSON `{"files": [{"path": "index.html", "content": "...", "encoding": "utf8"}]}`, with encoding base64 for images and fonts. index.html must be at the top level.
+2. Pay: POST the returned pay_url with an x402 or MPP client. Without a payment it answers 402 with the exact price. Unpaid uploads are deleted after 30 minutes.
+3. Set the returned IPFS address as the website (contenthash) of your .asi name; the answer includes the transaction. The site opens at https://yourname.asi.limo.
+
+One-request alternative for x402 clients: POST the site to https://asi.limo/api/site with the payment. Without a payment it answers 402 with the price for the body's size.
+
+## Links
+
+- [API reference (JSON)](https://asi.limo/api)
+- [MCP server](https://mcp.asinames.xyz/mcp): tools deploy_site, pay_site and site_status
+- [x402Fi listing](https://x402fi.dev/market/asi-limo-website-hosting)
+- [Get a .asi name](https://asinames.xyz)
+- Contact and abuse reports: contact@asi.limo

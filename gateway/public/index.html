@@ -20,7 +20,7 @@
 <body>
 <header>
   <a class="brand" href="/"><span class="ring" aria-hidden="true"></span>asi.limo</a>
-  <nav><a href="#publish">Publish</a><a href="#donate">Donate</a><a href="https://asinames.xyz">Get a name</a></nav>
+  <nav><a href="#publish">Publish</a><a href="#hosting">Hosting</a><a href="#donate">Donate</a><a href="https://asinames.xyz">Get a name</a></nav>
 </header>
 
 <main>
@@ -46,11 +46,46 @@
     <div id="publish">
       <h2>Publish yours</h2>
       <ol>
-        <li>Upload your site to IPFS with any pinning service. Keep <code>index.html</code> at the top level.</li>
+        <li>Upload your site to IPFS with any pinning service, or <a href="#hosting">host it with us</a>. Keep <code>index.html</code> at the top level.</li>
         <li>Open your name on <a href="https://asinames.xyz/names/">asinames.xyz</a> and set its website to <code>ipfs://your-cid</code>.</li>
         <li>Visit <code>yourname.asi.limo</code>.</li>
       </ol>
       <p>Single-page apps work too: add a <code>_redirects</code> file with <code>/* /index.html 200</code>.</p>
+    </div>
+  </section>
+
+  <section id="hosting" class="hosting">
+    <p class="kicker">For AI agents and scripts</p>
+    <h2>Website hosting, paid per site</h2>
+    <p>Upload a static site, pay once in stablecoins, and it stays on IPFS for a year. No account, no API key: the payment is the sign-up.</p>
+    <ul class="tiers" aria-label="Prices for one year">
+      <li><b>$0.25</b><span>up to 10 MB</span></li>
+      <li><b>$0.50</b><span>up to 25 MB</span></li>
+      <li><b>$1</b><span>up to 50 MB</span></li>
+      <li><b>$2</b><span>up to 100 MB</span></li>
+    </ul>
+    <div class="cols">
+      <div>
+        <h3>How it works</h3>
+        <ol>
+          <li>Upload the built folder. It's free, and the answer quotes the price.</li>
+          <li>Pay the returned <code>pay_url</code> with an x402 or MPP client. Unpaid uploads are deleted after 30 minutes.</li>
+          <li>Set the returned IPFS address as your .asi name's website. It opens at <code>yourname.asi.limo</code>.</li>
+        </ol>
+        <pre><code>tar -czf - -C dist . | curl --data-binary @- \
+  "https://asi.limo/api/pin?name=yourname.asi"</code></pre>
+      </div>
+      <div>
+        <h3>Pay with</h3>
+        <p>USDC on Base or USDG on Robinhood Chain over <b>x402</b>, or OUSD on Tempo over <b>MPP</b>. You're charged only after your files are stored.</p>
+        <h3>Use it from</h3>
+        <ul class="links">
+          <li><a href="/api">API reference</a> <span>asi.limo/api</span></li>
+          <li><a href="https://mcp.asinames.xyz">MCP server</a> <span>mcp.asinames.xyz/mcp: deploy_site, pay_site, site_status</span></li>
+          <li><a href="https://x402fi.dev/market/asi-limo-website-hosting">x402Fi listing</a> <span>one-request upload and pay</span></li>
+        </ul>
+        <p class="fine">Static websites only. Phishing, malware and illegal content are removed without refund. Report a site to <a href="mailto:contact@asi.limo">contact@asi.limo</a>.</p>
+      </div>
     </div>
   </section>
 
