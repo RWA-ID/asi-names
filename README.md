@@ -457,6 +457,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-17 | Safe batch 13: `names.asi` contenthash → re-pinned site `bafybeicjx3u…c5v42e` | [`deployments/safe-batch-13-…`](deployments/safe-batch-13-names-asi-contenthash.json) |
 | 2026-12-17 | Safe batch 14: reserve, assign and wrap `agent.asi` to the Safe | [`deployments/safe-batch-14-…`](deployments/safe-batch-14-reserve-wrap-agent.json) |
 | 2026-12-17 | `asi.limo` website gateway live | `gateway/` |
+| 2026-12-17 | Safe batch 15: `names.asi` contenthash → re-pinned site `bafybeigqozuc…f2r36q` (links to `asi.limo` websites) | [`deployments/safe-batch-15-…`](deployments/safe-batch-15-names-asi-contenthash.json) |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 
