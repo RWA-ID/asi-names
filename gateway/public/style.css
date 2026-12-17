@@ -1,0 +1,68 @@
+@font-face { font-family: Hanken; src: url(/fonts/HankenGrotesk-latin.woff2) format("woff2"); font-weight: 300 500; font-display: swap; }
+@font-face { font-family: GeistMono; src: url(/fonts/GeistMono-latin.woff2) format("woff2"); font-weight: 400 500; font-display: swap; }
+
+* { box-sizing: border-box; }
+html { background: #04062e; color-scheme: dark; scroll-behavior: smooth; }
+body {
+  margin: 0; min-height: 100vh; color: #fff;
+  font: 400 18px/1.6 Hanken, "Helvetica Neue", Arial, sans-serif;
+  background: radial-gradient(ellipse 80% 70% at 38% 58%, #1d2fd6 0%, #0c1596 36%, #070b55 72%, #04062e 100%) fixed;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: #ff6a3d; color: #04062e; }
+a { color: inherit; text-underline-offset: 3px; }
+a:hover { color: #ff6a3d; }
+:focus-visible { outline: 2px solid #ff6a3d; outline-offset: 3px; }
+code { font: 400 .9em/1.5 GeistMono, ui-monospace, monospace; }
+
+header, main, footer { max-width: 1120px; margin: 0 auto; padding-inline: clamp(18px, 4vw, 40px); }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; padding-block: 24px; }
+.brand { display: inline-flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 500; text-decoration: none; }
+.brand:hover { color: #fff; }
+.ring { width: 22px; height: 22px; border: 3px solid #ff6a3d; border-radius: 50%; }
+nav { display: flex; gap: 24px; font-size: 16px; }
+nav a { text-decoration: none; }
+
+section { padding-block: clamp(40px, 7vw, 72px); }
+h1 { margin: 0; font-weight: 400; font-size: clamp(42px, 11.5vw, 148px); line-height: .95; letter-spacing: -.05em; white-space: nowrap; }
+.limo { color: #ff6a3d; }
+h2 { margin: 0 0 16px; font-weight: 400; font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; letter-spacing: -.02em; }
+p { margin: 0 0 16px; max-width: 58ch; color: #c9d0ff; }
+p b { color: #fff; font-weight: 500; }
+ol { margin: 0 0 16px; padding-left: 1.3em; color: #c9d0ff; }
+li { margin-bottom: 10px; padding-left: 4px; }
+li code, p code { color: #fff; }
+code { white-space: nowrap; }
+.addr code { white-space: normal; }
+.lead { margin: 24px 0 36px; font-size: clamp(19px, 2.2vw, 24px); line-height: 1.45; }
+
+label { display: block; margin-bottom: 8px; font-size: 16px; color: #c9d0ff; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.field { display: flex; align-items: center; flex: 1 1 240px; max-width: 420px; padding-right: 14px; background: rgba(4, 6, 46, .6); border: 1px solid rgba(255, 255, 255, .28); border-radius: 6px; color: #c9d0ff; }
+.field:focus-within { border-color: #ff6a3d; }
+input { flex: 1; min-width: 0; padding: 12px 4px 12px 14px; border: 0; outline: 0; background: none; color: #fff; font: inherit; }
+input::placeholder { color: #8a94e0; }
+button, .ghost { padding: 12px 20px; border: 1px solid transparent; border-radius: 6px; font: inherit; font-weight: 500; cursor: pointer; }
+button { background: #ff6a3d; color: #04062e; }
+button:hover { background: #ff7f58; }
+button:disabled { opacity: .6; cursor: default; }
+.ghost { border-color: rgba(255, 255, 255, .28); text-decoration: none; }
+.ghost:hover { border-color: #fff; color: #fff; }
+.msg { margin: 12px 0 0; color: #fff; }
+.msg:empty { display: none; }
+
+.cols { display: grid; gap: 40px clamp(32px, 6vw, 80px); }
+.donate { display: grid; gap: 32px; padding-inline: clamp(20px, 4vw, 48px); background: rgba(4, 6, 46, .55); border-radius: 6px; scroll-margin-top: 16px; }
+.donate img { width: 232px; height: 232px; border-radius: 6px; }
+.label { margin-bottom: 4px; }
+.addr code { overflow-wrap: anywhere; font-size: clamp(15px, 1.7vw, 18px); }
+#give { margin-top: 24px; }
+.fine { margin: 24px 0 0; font-size: 16px; }
+.mail { color: #fff; font-size: clamp(20px, 2.4vw, 26px); }
+@media (min-width: 800px) {
+  .cols { grid-template-columns: 1fr 1fr; }
+  .donate { grid-template-columns: 1fr auto; align-items: start; }
+}
+
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-block: 32px 40px; font-size: 15px; color: #aab3ff; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

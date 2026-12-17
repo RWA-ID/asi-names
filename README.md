@@ -344,6 +344,7 @@ The site calls Self's public REST API to start a registration; it does not bundl
 | Web app | [`web/`](web) | Next.js 16 static export, Reown AppKit and wagmi. Served by Cloudflare (`asinames-web`) at asinames.xyz and pinned to IPFS for `names.asi`. Pages: register, name profile and management (records, primary name, renew, wrap, proof of human), my names, verified humans, developers, privacy, terms, disclaimer. Proof-of-human reads go through the MCP Worker (the site's public RPC refuses old `eth_getLogs`), with direct reads as the fallback. |
 | x402 payee demo | [`demo-endpoint/`](demo-endpoint) | Worker `asi-demo-endpoint` at [test.asinames.xyz](https://test.asinames.xyz). `GET /hello` costs $0.001 USDC on Base (x402 v2 `exact`, keyless PayAI facilitator), pays the agent that owns `test.asi`, and declares `payee-name: test.asi`. `test.asi` lists this origin in `org.x402.origins`, so `@asi-names/payee` verifies it end to end. **Keep the hostname bound** while `test.asi` lists it. |
 | Redirect | [`redirect/`](redirect) | Worker `asidomains-redirect`: asidomains.xyz and www → asinames.xyz (301, path kept). |
+| Website gateway | [`gateway/`](gateway) | Worker `asi-limo-gateway`: `name.asi` opens at `https://name.asi.limo` in any browser (contenthash read from mainnet, files from IPFS). Home page at <https://asi.limo>. |
 | Tools | [`tools/`](tools) | `claim.mjs` / `proof.mjs` / `dnssec.mjs` (DNSSEC claims), `safe-claim-batch.mjs` (manual claims, delivered wrapped) and `verify-onchain.sh` (role and wiring audit). |
 
 ### Privy agent wallets
@@ -380,7 +381,7 @@ test/
   WrappedFork.t.sol    live register + wrap + renew against mainnet state (fork)
 deployments/           mainnet.json + Safe Transaction Builder batches 01-10
 reserve/               launch reserve list reserve.json (161, deploy input), brands.csv + status.csv (all 283), web3-batch06.csv
-sdk/  mcp/  mppx/  payee/  payee-py/  web/  redirect/  demo-endpoint/  tools/
+sdk/  mcp/  mppx/  payee/  payee-py/  web/  redirect/  gateway/  demo-endpoint/  tools/
 ```
 
 ---
@@ -407,6 +408,9 @@ cd payee-py && pip install -e ".[test]" && pytest
 # MCP (MCP-client e2e on an anvil fork). Fork from an RPC with full log history (Alchemy etc.):
 # list_names scans logs, and publicnode refuses older ranges, so 2 tests fail there.
 cd mcp && RPC_URL=$MAINNET_RPC FORK=1 npx vitest run test/e2e.fork.test.ts
+# asi.limo gateway (offline: fake chain and IPFS)
+cd gateway && npm ci && npm run typecheck && npm test && npx wrangler deploy
+
 # Web
 cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 ```
@@ -450,6 +454,9 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-04 | Proof of human, round 2: owner "Proof of human" panel (link a Self agent, or start Self's passport flow), `/humans/` directory, MCP `verify_human` + `list_human_names` + `records.self_agent` (0.1.4), sdk 0.1.6 finds linked-mode agents from the link record's history, payee `human` option (`@asi-names/payee` 0.2.0, `asi-names-payee` 0.2.0). Tested live: test.asi ↔ Self testnet agent 114 (mock passport) | `sdk/`, `mcp/`, `payee/`, `payee-py/`, `web/` |
 | 2026-12-04 | Safe batch 11: reserve `turnkey` for turnkey.com (283 total) | [`deployments/safe-batch-11-…`](deployments/safe-batch-11-reserve-turnkey.json) |
 | 2026-12-16 | Safe batch 12: reserve, assign and wrap `nft.asi` to the Safe | [`deployments/safe-batch-12-…`](deployments/safe-batch-12-reserve-wrap-nft.json) |
+| 2026-12-17 | Safe batch 13: `names.asi` contenthash → re-pinned site `bafybeicjx3u…c5v42e` | [`deployments/safe-batch-13-…`](deployments/safe-batch-13-names-asi-contenthash.json) |
+| 2026-12-17 | Safe batch 14: reserve, assign and wrap `agent.asi` to the Safe | [`deployments/safe-batch-14-…`](deployments/safe-batch-14-reserve-wrap-agent.json) |
+| 2026-12-17 | `asi.limo` website gateway live | `gateway/` |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 

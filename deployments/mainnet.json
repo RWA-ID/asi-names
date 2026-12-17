@@ -86,6 +86,20 @@
       "executed": "2026-12-16",
       "tx": "0xe00bfc9270f1a69b35b9703125efe92461ad4d6ba51cc2e943209391c836e990",
       "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-13-names-asi-contenthash.json",
+      "what": "names.asi contenthash -> ipfs://bafybeicjx3u4vnzyv3awmkin6k7s3cvmlv46og7e6g57ejk6umxlc5v42e",
+      "executed": "2026-12-17",
+      "tx": "0x0dcc4cef7e15ce4e1c371a7bd7c03b6d681a75a3a9e568bf0a5efc9c93198961",
+      "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-14-reserve-wrap-agent.json",
+      "what": "reserve + assign + wrap agent to the Safe",
+      "executed": "2026-12-17",
+      "tx": "0xa749b9bb71479706ae925bc0dd934036ddf021c29de7275082d2922a97d97bf2",
+      "verified": true
     }
   ],
   "mcp": {
@@ -104,7 +118,13 @@
     "url": "https://asinames.xyz",
     "www": "https://www.asinames.xyz",
     "worker": "asinames-web (https://asinames-web.dmpay.workers.dev)",
-    "ipfsCid": "bafybeibmqne4cuyxusgjbf2ilihkcgaf3gxpmjpcsloofowrp5ogs5vtfi",
-    "mirror": "names.asi (contenthash via Safe batch 04)"
+    "ipfsCid": "bafybeicjx3u4vnzyv3awmkin6k7s3cvmlv46og7e6g57ejk6umxlc5v42e",
+    "mirror": "names.asi (contenthash via Safe batch 13), https://names.asi.limo"
+  },
+  "gateway": {
+    "url": "https://asi.limo",
+    "names": "https://<name>.asi.limo",
+    "worker": "asi-limo-gateway",
+    "email": "contact@asi.limo (Cloudflare Email Routing)"
   }
 }

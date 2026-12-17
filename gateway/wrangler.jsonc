@@ -1,0 +1,18 @@
+{
+  // asi.limo: the home page (apex) and the .asi website gateway (*.asi.limo).
+  // The wildcard needs a proxied DNS record in the zone: AAAA * 100::
+  "name": "asi-limo-gateway",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "asi.limo", "custom_domain": true },
+    { "pattern": "*.asi.limo/*", "zone_name": "asi.limo" }
+  ],
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
+  "kv_namespaces": [{ "binding": "BLOCKLIST", "id": "19554811a37248db8238cb29ce0f52e6" }],
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 }
+  // secret: RPC_URL (Ethereum mainnet). Falls back to a public RPC.
+}

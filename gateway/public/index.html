@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>asi.limo: open .asi websites in any browser</title>
+<meta name="description" content="Add .limo to a .asi name and its website opens in any browser. No extension, no wallet.">
+<meta name="theme-color" content="#04062e">
+<link rel="canonical" href="https://asi.limo/">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icon-512.png">
+<meta property="og:title" content="asi.limo">
+<meta property="og:description" content="Add .limo to a .asi name and its website opens in any browser.">
+<meta property="og:url" content="https://asi.limo/">
+<meta property="og:image" content="https://asi.limo/icon-512.png">
+<meta name="twitter:card" content="summary">
+<link rel="preload" href="/fonts/HankenGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><span class="ring" aria-hidden="true"></span>asi.limo</a>
+  <nav><a href="#publish">Publish</a><a href="#donate">Donate</a><a href="https://asinames.xyz">Get a name</a></nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>names.asi<span class="limo">.limo</span></h1>
+    <p class="lead">Add <b>.limo</b> to a .asi name and its website opens in any browser. No extension, no wallet.</p>
+    <form id="open" action="https://names.asi.limo/" novalidate>
+      <label for="name">Open a .asi website</label>
+      <div class="row">
+        <span class="field"><input id="name" name="name" placeholder="names" autocomplete="off" autocapitalize="none" spellcheck="false"><span aria-hidden="true">.asi.limo</span></span>
+        <button type="submit">Open</button>
+      </div>
+      <p id="open-msg" class="msg" role="status"></p>
+    </form>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>How it works</h2>
+      <p>The owner of a .asi name stores a website address on Ethereum. When you visit, asi.limo reads that record, fetches the files from IPFS and shows them to you.</p>
+      <p>Changes to the record show up here within about a minute.</p>
+    </div>
+    <div id="publish">
+      <h2>Publish yours</h2>
+      <ol>
+        <li>Upload your site to IPFS with any pinning service. Keep <code>index.html</code> at the top level.</li>
+        <li>Open your name on <a href="https://asinames.xyz/names/">asinames.xyz</a> and set its website to <code>ipfs://your-cid</code>.</li>
+        <li>Visit <code>yourname.asi.limo</code>.</li>
+      </ol>
+      <p>Single-page apps work too: add a <code>_redirects</code> file with <code>/* /index.html 200</code>.</p>
+    </div>
+  </section>
+
+  <section id="donate" class="donate">
+    <div>
+      <h2>Keep it running</h2>
+      <p>asi.limo is free to use. Donations help pay for hosting and bandwidth.</p>
+      <p class="label">ETH, USDC, USDT or any ERC-20, on <b>Ethereum mainnet only</b></p>
+      <p class="addr"><code id="addr">0x589198Af132Aa196866478677535EE2F343a945C</code></p>
+      <div class="row">
+        <button type="button" id="copy">Copy address</button>
+        <a class="ghost" href="https://etherscan.io/address/0x589198Af132Aa196866478677535EE2F343a945C" target="_blank" rel="noopener">View on Etherscan</a>
+      </div>
+      <form id="give" hidden>
+        <label for="amount">Or send ETH from your browser wallet</label>
+        <div class="row">
+          <span class="field"><input id="amount" inputmode="decimal" value="0.01" autocomplete="off"><span aria-hidden="true">ETH</span></span>
+          <button type="submit">Donate</button>
+        </div>
+      </form>
+      <p id="give-msg" class="msg" role="status"></p>
+      <p class="fine">This is the ASI Names multisig, which needs 2 of its 3 owners to move funds. It does not exist on other networks, so please don't send there. A donation is a gift: it does not buy a name or a service.</p>
+    </div>
+    <img src="/donate-qr.svg" width="232" height="232" alt="QR code of the donation address on Ethereum mainnet">
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>What to know</h2>
+      <p>Anyone can publish a .asi website. We don't write or review these sites, so treat them like any other site: check the name before you connect a wallet.</p>
+      <p>asi.limo is a convenience. Names live on Ethereum and files on IPFS, so both keep working without us.</p>
+    </div>
+    <div>
+      <h2>Contact</h2>
+      <p>Questions, or a site that is phishing or harmful? Write to us and include the full address.</p>
+      <p><a class="mail" href="mailto:contact@asi.limo">contact@asi.limo</a></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>By <a href="https://asinames.xyz">ASI Names</a>. <a href="https://github.com/RWA-ID/asi-names">Source on GitHub</a>.</span>
+  <span>Not affiliated with eth.limo, ENS Labs or ICANN.</span>
+</footer>
+<script src="/app.js" defer></script>
+</body>
+</html>
