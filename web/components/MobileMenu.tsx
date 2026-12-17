@@ -51,6 +51,10 @@ const LEARN: { id: string; t: string; body: ReactNode }[] = [
     body: <>Every name is an ERC-1155 with a card generated onchain from the name itself: no server, no IPFS pin. <a href={SITE.opensea} {...ext} className="inline-flex items-center gap-[6px] text-accent"><OpenSeaLogo size={15} /> View on OpenSea</a></>,
   },
   {
+    id: "website", t: "Your name is also a website",
+    body: <>Put your site on IPFS and link it to your name. It opens in any browser at yourname.asi.limo. <span className="mt-2 flex flex-wrap gap-x-5 gap-y-2"><a href="https://names.asi.limo" {...ext} className="text-accent">Open names.asi.limo →</a><a href={`${SITE.limo}/#publish`} {...ext} className="text-accent">How to publish →</a></span></>,
+  },
+  {
     id: "sunrise", t: "Trademark sunrise · until Jan 27, 2027",
     body: (
       <div className="flex flex-col gap-3">

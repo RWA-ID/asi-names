@@ -245,11 +245,31 @@ export default function Home() {
           </div>
         </Sec>
 
-        {/* 06 Trademark sunrise */}
+        {/* 06 Website */}
+        <Sec id="website">
+          <div className="flex flex-col gap-8 min-[1100px]:flex-row min-[1100px]:items-end min-[1100px]:justify-between min-[1100px]:gap-12">
+            <div className="flex flex-col gap-7">
+              <Kicker>06 / WEBSITES</Kicker>
+              <h2 className={TITLE}>Your name is<br /><span className="text-accent">also a website.</span></h2>
+            </div>
+            <p className="max-w-[460px] text-[19px] leading-[1.45] text-muted min-[720px]:mb-[10px] min-[720px]:text-[21px]">
+              Put your site on IPFS and link it to your name. Add <span className="text-white">.limo</span> and it opens in any browser. <a href={`${SITE.limo}/#publish`} {...ext} className="whitespace-nowrap !text-accent hover:!text-white">How to publish →</a>
+            </p>
+          </div>
+          <a href="https://names.asi.limo" {...ext} className="glass group mt-14 flex flex-col gap-10 p-6 min-[720px]:p-[30px]">
+            <span className="mono text-[12px] tracking-[.06em] text-faint">LIVE EXAMPLE · THIS SITE, SERVED FROM IPFS</span>
+            <span className="flex items-end justify-between gap-4">
+              <span className="text-[clamp(52px,10.4vw,150px)] leading-[0.9] tracking-[-0.05em]">names.asi<span className="text-accent">.limo</span></span>
+              <ChevronSquare className="transition-colors group-hover:bg-white/15" />
+            </span>
+          </a>
+        </Sec>
+
+        {/* 07 Trademark sunrise */}
         <Sec id="sunrise">
           <div className="glass grid gap-10 p-6 min-[720px]:p-10 min-[1100px]:grid-cols-2 min-[1100px]:gap-14">
             <div className="flex flex-col gap-7">
-              <Kicker active>06 / TRADEMARK SUNRISE · UNTIL JAN 27, 2027</Kicker>
+              <Kicker active>07 / TRADEMARK SUNRISE · UNTIL JAN 27, 2027</Kicker>
               <h2 className="m-0 text-[clamp(44px,5.6vw,80px)] font-normal leading-[0.96] tracking-[-0.05em]">Brands claim<br /><span className="text-accent">with DNSSEC.</span></h2>
               <p className="max-w-[500px] text-[18px] leading-[1.55] text-muted">Well-known brand names are reserved for the holders of the matching web domain. No DNSSEC? Write to <a className="text-accent hover:text-white" href={`mailto:${SITE.email}`}>{SITE.email}</a> from the domain.</p>
             </div>
@@ -265,11 +285,11 @@ export default function Home() {
           </div>
         </Sec>
 
-        {/* 07 FAQ */}
+        {/* 08 FAQ */}
         <Sec id="faq">
           <div className="grid gap-10 min-[1100px]:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] min-[1100px]:gap-14">
             <div className="flex flex-col gap-7">
-              <Kicker>07 / FAQ</Kicker>
+              <Kicker>08 / FAQ</Kicker>
               <h2 className={TITLE}>Questions</h2>
             </div>
             <Faq items={FAQ} />

@@ -15,7 +15,7 @@ export function CopyField({ value }: { value: string }) {
   );
 }
 
-/** Single-open accordion (07 FAQ). */
+/** Single-open accordion (08 FAQ). */
 export function Faq({ items, initial = 0 }: { items: { q: string; a: ReactNode }[]; initial?: number }) {
   const [open, setOpen] = useState(initial);
   return (

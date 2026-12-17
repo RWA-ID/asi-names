@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Ring, XLogo } from "./Logo";
-import { SITE } from "@/lib/site";
+import { SITE, limoHost } from "@/lib/site";
 
 export function Footer() {
   return (
@@ -13,7 +13,7 @@ export function Footer() {
             <a href={SITE.xUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-[6px] border border-white/20 px-3 py-2 text-[14px] hover:border-white" aria-label={`ASI Names on X (@${SITE.x})`}>
               <XLogo /> @{SITE.x}
             </a>
-            <span title="This site is mirrored on IPFS at names.asi" className="mono inline-flex items-center rounded-[6px] border border-white/20 px-3 py-2 text-[14px]">{SITE.ipfsMirror}</span>
+            <a href={`https://${limoHost(SITE.ipfsMirror)}`} target="_blank" rel="noopener noreferrer" title="This site, served from IPFS through its own .asi name" className="mono inline-flex items-center rounded-[6px] border border-white/20 px-3 py-2 text-[14px] hover:border-white">{limoHost(SITE.ipfsMirror)}</a>
           </div>
         </div>
         <div>

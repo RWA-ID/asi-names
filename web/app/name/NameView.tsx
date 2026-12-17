@@ -14,6 +14,7 @@ import { OpenSeaLogo } from "@/components/Logo";
 import { normalizeAsiName } from "@asi-names/sdk";
 import { Arrow, Chevron, Chip, CtaButton, Seg, fmtLong } from "@/components/Polish";
 import { humanProof, isTestnet, selfNetworkFromSearch } from "@/lib/self";
+import { SITE, limoHost } from "@/lib/site";
 import { HumanPanel } from "./HumanPanel";
 import { SubnamePanel } from "./SubnamePanel";
 
@@ -92,6 +93,7 @@ export function NameView() {
   const tokenHex = `0x${BigInt(namehash(name)).toString(16)}`;
   const isPrimary = !!primary && primary === name;
   const sameEverywhere = !!info && !!info.addrs[1] && CHAINS.every(([id]) => info.addrs[id] && getAddress(info.addrs[id]!) === getAddress(info.addrs[1]!));
+  const siteHost = /^ip[fn]s:/.test(info?.site ?? "") ? limoHost(name) : null;
   const dot = name.lastIndexOf(".asi");
   const sld = name.split(".").length === 2;
 
@@ -197,7 +199,7 @@ export function NameView() {
             </div>
 
             {tab === "renew" && connected && <RenewForm name={name} payer={address!} busy={busy} onSubmit={(years, token) => doRun(() => asi.prepareRenew({ name, years, token, payer: address! }), `${name} renewed.`)} />}
-            {tab === "records" && mine && <RecordsForm info={info} busy={busy} onSubmit={(r) => doRun(async () => {
+            {tab === "records" && mine && <RecordsForm name={name} info={info} busy={busy} onSubmit={(r) => doRun(async () => {
               const rs = await resolverStep(name, info.wrapped);
               return [...(rs ? [rs] : []), asi.prepareSetRecords(name, r)];
             }, "Records updated.")} />}
@@ -252,7 +254,13 @@ export function NameView() {
                     <span className="min-w-0 truncate text-right text-[15px] text-muted" title={info.texts[k]!}>{info.texts[k]}</span>
                   </li>))}
                 </ul>
-                <p className="mono truncate pt-3 text-[12px] text-faint" title={info.site ?? undefined}>IPFS site · {info.site ?? "none"}</p>
+                {siteHost && (
+                  <div className="flex items-center justify-between gap-3 border-b border-white/8 py-3">
+                    <span className="shrink-0 text-[16px]">IPFS site</span>
+                    <a href={`https://${siteHost}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-2 text-[15px] !text-accent hover:!text-white"><span className="truncate">{siteHost}</span><span className="sr-only"> (opens in a new tab)</span><Arrow color="currentColor" /></a>
+                  </div>
+                )}
+                <p className="mono truncate pt-3 text-[12px] text-faint" title={info.site ?? undefined}>{siteHost ? info.site : `IPFS site · ${info.site ?? "none"}`}</p>
               </div>
             </div>
           </>
@@ -286,7 +294,7 @@ function RenewForm({ name, busy, onSubmit }: { name: string; payer: Address; bus
   );
 }
 
-function RecordsForm({ info, busy, onSubmit }: { info: Info; busy: boolean; onSubmit: (r: Records) => void }) {
+function RecordsForm({ name, info, busy, onSubmit }: { name: string; info: Info; busy: boolean; onSubmit: (r: Records) => void }) {
   const [all, setAll] = useState(info.addrs[1] ?? "");
   const [chains, setChains] = useState<Record<number, string>>({});
   const [texts, setTexts] = useState<Record<string, string>>(Object.fromEntries(TEXTS.map(([k]) => [k, info.texts[k] ?? ""])));
@@ -319,7 +327,8 @@ function RecordsForm({ info, busy, onSubmit }: { info: Info; busy: boolean; onSu
           <input value={texts[k] ?? ""} onChange={(e) => setTexts({ ...texts, [k]: e.target.value })} className="field mt-1 w-full px-3 py-2 text-[15px]" /></label>))}
       </div>
       <label className="block"><span className="text-[13px] text-muted">IPFS website (ipfs://…)</span>
-        <input value={site} onChange={(e) => setSite(e.target.value)} className="field mono mt-1 w-full px-3 py-2 text-[14px]" /></label>
+        <input value={site} onChange={(e) => setSite(e.target.value)} aria-describedby="site-hint" placeholder="ipfs://bafy…" className="field mono mt-1 w-full px-3 py-2 text-[14px]" /></label>
+      {limoHost(name) && <p id="site-hint" className="!mt-2 text-[14px] text-muted">Your site opens at <span className="text-white">{limoHost(name)}</span> about a minute after you save. <a href={`${SITE.limo}/#publish`} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">How to publish</a></p>}
       {err && <div className="text-[#ff9a8a]">{err}</div>}
       <CtaButton disabled={busy} onClick={submit}>Save records</CtaButton>
     </div>

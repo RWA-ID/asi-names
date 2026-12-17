@@ -11,5 +11,12 @@ export const SITE = {
   mcpNpm: "https://www.npmjs.com/package/@asi-names/mcp",
   opensea: "https://opensea.io/collection/asinames",
   ipfsMirror: "names.asi",
+  limo: "https://asi.limo",
   sunriseEnd: "2027-01-27",
 } as const;
+
+/**
+ * Where a name's website opens in a normal browser: "names.asi" -> "names.asi.limo".
+ * Null for subnames: the asi.limo certificate covers one level only.
+ */
+export const limoHost = (name: string) => (name.split(".").length === 2 ? `${name}.limo` : null);
