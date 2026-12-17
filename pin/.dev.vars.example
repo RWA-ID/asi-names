@@ -1,0 +1,3 @@
+PINATA_JWT=
+MPP_SECRET_KEY=   # openssl rand -hex 32
+MPP_TESTNET=true  # local only: Tempo test network

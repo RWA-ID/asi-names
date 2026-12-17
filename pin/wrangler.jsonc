@@ -1,0 +1,33 @@
+{
+  // asi.limo/api: paid IPFS hosting for AI agents. Separate from the gateway Worker, so the
+  // payment code and the Pinata key never sit next to the code that serves other people's sites.
+  "name": "asi-pin",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  // mppx loads the MCP SDK only for MCP transports, unused here.
+  "alias": { "@modelcontextprotocol/sdk/types.js": "./src/no-mcp.ts" },
+  "routes": [{ "pattern": "asi.limo/api/*", "zone_name": "asi.limo" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "asi-pin", "database_id": "TODO", "migrations_dir": "migrations" }],
+  // The gateway's blocklist: a blocked CID can't be hosted again.
+  "kv_namespaces": [{ "binding": "BLOCKLIST", "id": "19554811a37248db8238cb29ce0f52e6" }],
+  // Replay protection for MPP payments.
+  "durable_objects": { "bindings": [{ "name": "MPPX_STORE", "class_name": "MppxStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MppxStore"] }],
+  "ratelimits": [{ "name": "UPLOADS", "namespace_id": "4801", "simple": { "limit": 10, "period": 60 } }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "PAY_TO": "0xBa642228ae604eC038B2f73017C7492E245350fe",
+    // Pinata's free plan is 1 GB and 500 files. Uploads stop below that, so nobody pays for a site
+    // we can't host. On the $20 plan: raise both.
+    "MAX_TOTAL_MB": "900",
+    "MAX_TOTAL_FILES": "450",
+    // USDG settles through x402Fi, which only pays the payout wallet of an x402Fi listing.
+    // Turn on once this service is listed there with PAY_TO.
+    "USDG_ENABLED": "false"
+  },
+  "observability": { "enabled": true }
+  // secrets: PINATA_JWT, MPP_SECRET_KEY (32+ random bytes). Optional: BASE_RPC_URL.
+}

@@ -123,6 +123,24 @@ jobs:
       # Offline: fake chain and fake IPFS gateways.
       - run: npm test
 
+  pin:
+    name: asi.limo/api hosting (typecheck + unit tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pin/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      # Offline: fake Pinata, facilitator and chain; D1 is node:sqlite.
+      - run: npm test
+
   web:
     name: Web (typecheck + static build)
     runs-on: ubuntu-latest

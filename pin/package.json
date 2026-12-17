@@ -1,0 +1,28 @@
+{
+  "name": "asi-pin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "asi.limo/api: AI agents pay per upload (x402 or MPP) to host a website on IPFS for a year.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@asi-names/sdk": "0.1.6",
+    "@x402/core": "2.34.0",
+    "mppx": "0.22.4",
+    "viem": "2.58.14"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260929.1",
+    "@types/node": "22.10.2",
+    "@x402/evm": "2.34.0",
+    "typescript": "5.9.3",
+    "vitest": "2.1.8",
+    "wrangler": "4.144.0"
+  }
+}
