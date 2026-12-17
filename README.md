@@ -449,6 +449,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-03 | `@asi-names/sdk` 0.1.5: proof of human (`getHumanProof`, Self Agent ID on Celo via an ENSIP-25 link, owner must hold the soulbound proof); "Verified human" badge on name pages | `sdk/`, `web/` |
 | 2026-12-04 | Proof of human, round 2: owner "Proof of human" panel (link a Self agent, or start Self's passport flow), `/humans/` directory, MCP `verify_human` + `list_human_names` + `records.self_agent` (0.1.4), sdk 0.1.6 finds linked-mode agents from the link record's history, payee `human` option (`@asi-names/payee` 0.2.0, `asi-names-payee` 0.2.0). Tested live: test.asi ↔ Self testnet agent 114 (mock passport) | `sdk/`, `mcp/`, `payee/`, `payee-py/`, `web/` |
 | 2026-12-04 | Safe batch 11: reserve `turnkey` for turnkey.com (283 total) | [`deployments/safe-batch-11-…`](deployments/safe-batch-11-reserve-turnkey.json) |
+| 2026-12-16 | Safe batch 12: reserve, assign and wrap `nft.asi` to the Safe | [`deployments/safe-batch-12-…`](deployments/safe-batch-12-reserve-wrap-nft.json) |
 
 Every Safe batch was simulated as the Safe on a mainnet fork before signing.
 

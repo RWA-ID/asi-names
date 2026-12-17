@@ -79,6 +79,13 @@
       "executed": "2026-12-04",
       "tx": "0x93581f4b365efbc8b62ffdf14b9e5aef81eecb2759bc71aa6e35fea3009639ff",
       "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-12-reserve-wrap-nft.json",
+      "what": "reserve + assign + wrap nft to the Safe (held for sale)",
+      "executed": "2026-12-16",
+      "tx": "0xe00bfc9270f1a69b35b9703125efe92461ad4d6ba51cc2e943209391c836e990",
+      "verified": true
     }
   ],
   "mcp": {
