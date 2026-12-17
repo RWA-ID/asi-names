@@ -9,8 +9,11 @@
   "preview_urls": false,
   // mppx loads the MCP SDK only for MCP transports, unused here.
   "alias": { "@modelcontextprotocol/sdk/types.js": "./src/no-mcp.ts" },
-  "routes": [{ "pattern": "asi.limo/api/*", "zone_name": "asi.limo" }],
-  "d1_databases": [{ "binding": "DB", "database_name": "asi-pin", "database_id": "TODO", "migrations_dir": "migrations" }],
+  "routes": [
+    { "pattern": "asi.limo/api", "zone_name": "asi.limo" },
+    { "pattern": "asi.limo/api/*", "zone_name": "asi.limo" }
+  ],
+  "d1_databases": [{ "binding": "DB", "database_name": "asi-pin", "database_id": "8ea59cd0-9b7a-4132-9def-2f56f512c333", "migrations_dir": "migrations" }],
   // The gateway's blocklist: a blocked CID can't be hosted again.
   "kv_namespaces": [{ "binding": "BLOCKLIST", "id": "19554811a37248db8238cb29ce0f52e6" }],
   // Replay protection for MPP payments.
