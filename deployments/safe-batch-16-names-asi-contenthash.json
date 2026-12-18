@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "chainId": "1",
+  "createdAt": 1797552215162,
+  "meta": {
+    "name": ".asi batch 16: names.asi -> IPFS mirror (agent hosting in Websites, 2026-12-17)",
+    "description": "PublicResolver.setContenthash(namehash(names.asi), ipfs://bafybeiditsnze3az2cdhnsygefn2ejqxd6ny3islbzqdtzrswrbnee3ntq)",
+    "txBuilderVersion": "1.16.5",
+    "createdFromSafeAddress": "0x589198Af132Aa196866478677535EE2F343a945C",
+    "createdFromOwnerAddress": "",
+    "checksum": ""
+  },
+  "transactions": [
+    {
+      "to": "0xf8583956Da77F2f69162056DE9c029D264dC761E",
+      "value": "0",
+      "data": "0x304e6ade6977e8821e5630133fc46c610cd7563a3c6af85e8d40df3ad0d4cbd08db1567700000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000026e30101701220689c9b926c19d08676cb06215ba226171f9b8da24b0e6039e632b442d2136d9c0000000000000000000000000000000000000000000000000000",
+      "contractMethod": null,
+      "contractInputsValues": null
+    }
+  ]
+}
