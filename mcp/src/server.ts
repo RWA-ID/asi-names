@@ -6,8 +6,8 @@ import {
   ASI_TOKENS,
   AsiNameError,
   ERC8004_IDENTITY_REGISTRY,
-  ASI_START_BLOCK,
   agentRegistrationTexts,
+  checkHumanProof,
   selfAgentLinkKey,
   selfAgentLinkTexts,
   createAsiClient,
@@ -29,7 +29,6 @@ import {
   isHex,
   keccak256,
   parseAbi,
-  parseAbiItem,
   parseTransaction,
   recoverTransactionAddress,
   zeroAddress,
@@ -42,18 +41,20 @@ import {
 import { mainnet } from "viem/chains";
 import { z } from "zod";
 import { completeSteps, type Step } from "./complete.js";
+import { type KvLike, readLogs } from "./logIndex.js";
+import { logSources } from "./logSources.js";
 
 export const VERSION = "0.1.5";
 
 export interface Env {
   RPC_URL?: string;
+  /** Event-log indexes (logIndex.ts), topped up by the worker's cron. Unset: read from the .asi deployment block each time. */
+  LOG_INDEX?: KvLike;
   /** Website hosting API. Default https://asi.limo */
   PIN_API?: string;
 }
 
 const C = ASI_CONTRACTS;
-/** First block of the .asi deployment (BaseRegistrar); log scans start here. */
-const START_BLOCK = 26_517_023n;
 const SUNRISE_END = 1801093247;
 
 const INSTRUCTIONS = `.asi names on Ethereum mainnet: one name, resolving to an address on Ethereum and every EVM chain (Base, Arbitrum, Optimism, Polygon...), plus text records and an IPFS website. Registered names are wrapped ERC-1155s with onchain card art; names that arrive unwrapped (trademark DNSSEC claim, direct transfer) show no card until prepare_wrap is run.
@@ -215,6 +216,18 @@ function decodeDns(hex: Hex): string {
 export function createServer(env: Env) {
   const client = createPublicClient({ chain: mainnet, transport: http(env.RPC_URL || "https://ethereum-rpc.publicnode.com") }) as PublicClient;
   const asi: AsiClient = createAsiClient({ publicClient: client });
+  const logs = logSources(client);
+
+  /**
+   * The SDK's human check, with its record-history lookup served from the KV index: the SDK's
+   * own scan reads 50,000 blocks a call, over Alchemy's 10,000-block cap from 2027-02-01.
+   */
+  const textKeysWithPrefix = async (name: string, prefix: string): Promise<string[]> => {
+    const node = namehash(normalizeAsiName(name)).toLowerCase();
+    return (await readLogs(logs.texts, env.LOG_INDEX)).filter((l) => l.a.node === node && (l.a.key ?? "").startsWith(prefix)).map((l) => l.a.key!);
+  };
+  const humanProof = (name: string, opts: Parameters<AsiClient["getHumanProof"]>[1]) =>
+    checkHumanProof({ ...asi, client, textKeysWithPrefix }, name, opts);
 
   const server = new McpServer(
     { name: "asi-names", version: VERSION, title: ".asi Names" },
@@ -596,33 +609,19 @@ export function createServer(env: Env) {
     (args) =>
       guard(async () => {
         const address = requireAddress(args.address, "address");
-        const latest = await client.getBlockNumber();
-        const chunks: [bigint, bigint][] = [];
-        for (let from = START_BLOCK; from <= latest; from += 50_000n) chunks.push([from, from + 49_999n > latest ? latest : from + 49_999n]);
-        const single = parseAbiItem("event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)");
-        const batch = parseAbiItem("event TransferBatch(address indexed operator, address indexed from, address indexed to, uint256[] ids, uint256[] values)");
-        const erc721 = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)");
-        const registered = parseAbiItem("event NameRegistered(string label, bytes32 indexed labelhash, address indexed owner, uint256 baseCost, uint256 premium, uint256 expires, bytes32 referrer)");
-        const claimed = parseAbiItem("event Claimed(string label, bytes32 indexed labelhash, bytes dnsName, address indexed owner, uint256 expires)");
-        const assigned = parseAbiItem("event Assigned(string label, bytes32 indexed labelhash, address indexed owner, uint256 expires)");
-
+        // From the KV log indexes plus the blocks since: never more than 10,000 blocks a call.
+        const me = address.toLowerCase();
+        const [wrapped, base, labelLogs] = await Promise.all([
+          readLogs(logs.wrapperTransfers, env.LOG_INDEX),
+          readLogs(logs.baseTransfers, env.LOG_INDEX),
+          readLogs(logs.labels, env.LOG_INDEX),
+        ]);
         const wrappedIds = new Set<bigint>();
         const baseIds = new Set<bigint>();
         const labels = new Map<string, string>(); // labelhash -> label
-        for (const [fromBlock, toBlock] of chunks) {
-          const [s, b, t, r, c, a] = await Promise.all([
-            client.getLogs({ address: C.nameWrapper, event: single, args: { to: address }, fromBlock, toBlock }),
-            client.getLogs({ address: C.nameWrapper, event: batch, args: { to: address }, fromBlock, toBlock }),
-            client.getLogs({ address: C.baseRegistrar, event: erc721, args: { to: address }, fromBlock, toBlock }),
-            client.getLogs({ address: C.controller, event: registered, fromBlock, toBlock }),
-            client.getLogs({ address: C.dnsClaim, event: claimed, fromBlock, toBlock }),
-            client.getLogs({ address: C.dnsClaim, event: assigned, fromBlock, toBlock }),
-          ]);
-          s.forEach((l) => wrappedIds.add(l.args.id!));
-          b.forEach((l) => l.args.ids!.forEach((id) => wrappedIds.add(id)));
-          t.forEach((l) => baseIds.add(l.args.tokenId!));
-          [...r, ...c, ...a].forEach((l) => labels.set(l.args.labelhash!.toLowerCase(), l.args.label!));
-        }
+        for (const l of wrapped) if ((l.a.to ?? "").toLowerCase() === me) for (const id of (l.a.ids ?? "").split(",")) if (id) wrappedIds.add(BigInt(id));
+        for (const l of base) if ((l.a.to ?? "").toLowerCase() === me) baseIds.add(BigInt(l.a.tokenId ?? "0"));
+        for (const l of labelLogs) labels.set(l.a.labelhash ?? "", l.a.label ?? "");
 
         const names: { name: string; wrapped: boolean; expires: string | null }[] = [];
         await Promise.all([
@@ -745,11 +744,10 @@ export function createServer(env: Env) {
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     (args) =>
-      guard(async () => ok(humanOut(await asi.getHumanProof(args.name, { network: args.network, agentId: args.agent_id })))),
+      guard(async () => ok(humanOut(await humanProof(args.name, { network: args.network, agentId: args.agent_id })))),
   );
 
   // ------------------------------------------------------------------ list_human_names
-  const textChanged = parseAbiItem("event TextChanged(bytes32 indexed node, string indexed indexedKey, string key, string value)");
   server.registerTool(
     "list_human_names",
     {
@@ -762,17 +760,12 @@ export function createServer(env: Env) {
     (args) =>
       guard(async () => {
         const prefix = selfAgentLinkKey(0, args.network).slice(0, -"0]".length);
-        const latest = await client.getBlockNumber();
         const nodes = new Set<Hex>();
-        for (let from = ASI_START_BLOCK; from <= latest; from += 50_000n) {
-          const to = from + 49_999n > latest ? latest : from + 49_999n;
-          const logs = await client.getLogs({ address: C.publicResolver as Address, event: textChanged, fromBlock: from, toBlock: to });
-          for (const l of logs) if (l.args.key?.startsWith(prefix) && l.args.node) nodes.add(l.args.node);
-        }
+        for (const l of await readLogs(logs.texts, env.LOG_INDEX)) if ((l.a.key ?? "").startsWith(prefix)) nodes.add(l.a.node as Hex);
         const checked = await Promise.all([...nodes].map(async (node) => {
           const dns = await client.readContract({ address: C.nameWrapper, abi: wrapperAbi, functionName: "names", args: [node] });
           if (!dns || dns === "0x") return null;
-          return asi.getHumanProof(decodeDns(dns), { network: args.network });
+          return humanProof(decodeDns(dns), { network: args.network });
         }));
         const hs = checked.filter((h): h is NonNullable<typeof h> => !!h);
         return ok({

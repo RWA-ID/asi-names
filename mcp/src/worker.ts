@@ -1,4 +1,9 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { createPublicClient, http, type PublicClient } from "viem";
+import { mainnet } from "viem/chains";
+
+import { readLogs } from "./logIndex.js";
+import { logSources } from "./logSources.js";
 import { createServer, TOOLS, VERSION, type Env } from "./server.js";
 
 const CORS = {
@@ -51,5 +56,14 @@ export default {
       return withCors(new Response(JSON.stringify(info, null, 2), { headers: { "Content-Type": "application/json" } }));
     }
     return withCors(new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: { "Content-Type": "application/json" } }));
+  },
+
+  /** Every 5 minutes: top up the KV log indexes, so tools only ever read a short tail. */
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    if (!env.LOG_INDEX) return;
+    const client = createPublicClient({ chain: mainnet, transport: http(env.RPC_URL || "https://ethereum-rpc.publicnode.com") }) as PublicClient;
+    const results = await Promise.allSettled(Object.values(logSources(client)).map((s) => readLogs(s, env.LOG_INDEX, { persist: true })));
+    const failed = results.filter((r) => r.status === "rejected").length;
+    console.log(`log indexes: ${results.length - failed} ok, ${failed} failed`);
   },
 } satisfies ExportedHandler<Env>;

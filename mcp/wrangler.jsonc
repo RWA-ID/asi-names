@@ -5,6 +5,9 @@
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  "routes": [{ "pattern": "mcp.asinames.xyz", "custom_domain": true }]
+  "routes": [{ "pattern": "mcp.asinames.xyz", "custom_domain": true }],
+  // Event-log indexes (src/logIndex.ts): tools read KV plus a short tail, never the whole history.
+  "kv_namespaces": [{ "binding": "LOG_INDEX", "id": "ac590c13020c4e16a1b701fdbfca8018" }],
+  "triggers": { "crons": ["*/5 * * * *"] }
   // secret: RPC_URL (mainnet, e.g. Alchemy). Falls back to a public RPC.
 }
