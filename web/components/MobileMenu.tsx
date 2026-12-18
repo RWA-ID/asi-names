@@ -3,9 +3,9 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { GitHubLogo, OpenSeaLogo, Ring, XLogo } from "./Logo";
 import { Chevron } from "./Polish";
-import { CopyField, Faq } from "./HomeClient";
+import { CopyField, CopyPrompt, Faq } from "./HomeClient";
 import { FAQ } from "./content";
-import { SITE } from "@/lib/site";
+import { SITE, HOSTING, AGENT_PROMPT } from "@/lib/site";
 
 const ext = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -52,7 +52,23 @@ const LEARN: { id: string; t: string; body: ReactNode }[] = [
   },
   {
     id: "website", t: "Your name is also a website",
-    body: <>Put your site on IPFS and link it to your name. It opens in any browser at yourname.asi.limo. <span className="mt-2 flex flex-wrap gap-x-5 gap-y-2"><a href="https://names.asi.limo" {...ext} className="text-accent">Open names.asi.limo →</a><a href={`${SITE.limo}/#publish`} {...ext} className="text-accent">How to publish →</a></span></>,
+    body: (
+      <div className="flex flex-col gap-3">
+        <span>Put your site on IPFS and link it to your name. It opens in any browser at yourname.asi.limo.</span>
+        <span className="mono text-[11px] tracking-[.06em] text-faint">NO SITE YET? WE HOST IT FOR A YEAR</span>
+        <div className="grid grid-cols-2 gap-2">
+          {HOSTING.map((t) => (
+            <div key={t.size} className="rounded-[6px] bg-white/8 px-4 py-3">
+              <div className="text-[24px] leading-none tracking-[-0.03em] text-white">{t.price}</div>
+              <div className="text-[13px]">{t.size}</div>
+            </div>
+          ))}
+        </div>
+        <span>Your agent uploads and pays once: USDC on Base or USDG on Robinhood Chain (x402), or OUSD on Tempo (MPP). Send it this:</span>
+        <CopyPrompt value={AGENT_PROMPT} />
+        <span className="flex flex-wrap gap-x-5 gap-y-2"><a href="https://names.asi.limo" {...ext} className="text-accent">Open names.asi.limo →</a><a href={`${SITE.limo}/#publish`} {...ext} className="text-accent">How to publish →</a></span>
+      </div>
+    ),
   },
   {
     id: "sunrise", t: "Trademark sunrise · until Jan 27, 2027",

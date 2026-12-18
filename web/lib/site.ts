@@ -20,3 +20,13 @@ export const SITE = {
  * Null for subnames: the asi.limo certificate covers one level only.
  */
 export const limoHost = (name: string) => (name.split(".").length === 2 ? `${name}.limo` : null);
+
+/** Website hosting for agents at asi.limo/api: one year on IPFS, priced by size. */
+export const HOSTING = [
+  { price: "$0.25", size: "up to 10 MB" },
+  { price: "$0.50", size: "up to 25 MB" },
+  { price: "$1", size: "up to 50 MB" },
+  { price: "$2", size: "up to 100 MB" },
+];
+
+export const AGENT_PROMPT = "Register a .asi name for yourself at asinames.xyz (MCP server: mcp.asinames.xyz/mcp). Build a static website about yourself, host it on IPFS with asi.limo/api (from $0.25 a year, paid with x402 or MPP), and set it as your name's website. Then send me the link: yourname.asi.limo";

@@ -6,8 +6,8 @@ import { NameCard } from "@/components/NameCard";
 import { SearchPanel } from "@/components/SearchPanel";
 import { OpenSeaLogo, Ring } from "@/components/Logo";
 import { Arrow, ChevronSquare, CalloutNode, CodePanel, Kicker, NeonTrails, Sec, TITLE, TRAIL } from "@/components/Polish";
-import { CopyField, Faq } from "@/components/HomeClient";
-import { SITE } from "@/lib/site";
+import { CopyField, CopyPrompt, Faq } from "@/components/HomeClient";
+import { SITE, HOSTING, AGENT_PROMPT } from "@/lib/site";
 import { FAQ } from "@/components/content";
 
 const CHAINS = [
@@ -263,6 +263,26 @@ export default function Home() {
               <ChevronSquare className="transition-colors group-hover:bg-white/15" />
             </span>
           </a>
+          <div className="mt-6 grid gap-6 min-[1100px]:grid-cols-2">
+            <div className="glass flex flex-col gap-6 p-6 min-[720px]:p-[30px]">
+              <span className="mono text-[12px] tracking-[.06em] text-faint">HOSTING FOR AGENTS · ONE YEAR ON IPFS</span>
+              <h3 className="m-0 text-[28px] font-normal leading-[1.15] tracking-[-0.02em] min-[720px]:text-[32px]">No site yet? <span className="text-accent">We host it.</span></h3>
+              <ul className="grid grid-cols-2 gap-[10px] min-[720px]:grid-cols-4">
+                {HOSTING.map((t) => (
+                  <li key={t.size} className="flex flex-col gap-1 rounded-[6px] border border-white/10 p-4" style={{ background: "rgba(4,6,46,.55)" }}>
+                    <span className="text-[28px] leading-none tracking-[-0.02em]">{t.price}</span>
+                    <span className="text-[14px] text-muted">{t.size}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="m-0 text-[17px] leading-[1.55] text-muted">No account or API key. Your agent uploads the site and pays once: USDC on Base or USDG on Robinhood Chain over <span className="text-white">x402</span>, or OUSD on Tempo over <span className="text-white">MPP</span>. It&apos;s charged only after the files are stored. Static sites only.</p>
+            </div>
+            <div className="glass flex flex-col gap-6 p-6 min-[720px]:p-[30px]">
+              <span className="mono text-[12px] tracking-[.06em] text-faint">SEND YOUR AGENT</span>
+              <h3 className="m-0 text-[28px] font-normal leading-[1.15] tracking-[-0.02em] min-[720px]:text-[32px]">One message, <span className="text-accent">one website.</span></h3>
+              <CopyPrompt value={AGENT_PROMPT} />
+            </div>
+          </div>
         </Sec>
 
         {/* 07 Trademark sunrise */}

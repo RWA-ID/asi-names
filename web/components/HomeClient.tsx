@@ -15,6 +15,20 @@ export function CopyField({ value }: { value: string }) {
   );
 }
 
+/** A multi-line prompt with a copy button (06 Websites: "send your agent"). */
+export function CopyPrompt({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* clipboard blocked */ }
+  };
+  return (
+    <div className="field flex flex-col gap-4 p-4 min-[720px]:p-5">
+      <p className="mono m-0 text-[14px] leading-[1.65] text-white min-[720px]:text-[15px]">{value}</p>
+      <button type="button" onClick={copy} className="btn-white self-start px-[18px] py-[12px] text-[16px]">{copied ? "Copied" : "Copy for your agent"}</button>
+    </div>
+  );
+}
+
 /** Single-open accordion (08 FAQ). */
 export function Faq({ items, initial = 0 }: { items: { q: string; a: ReactNode }[]; initial?: number }) {
   const [open, setOpen] = useState(initial);
