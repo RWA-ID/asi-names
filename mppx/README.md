@@ -89,7 +89,7 @@ Signatures are valid for 5 minutes (plus 60 s of clock skew) and only for the ex
 
 The `.asi` root runs on Ethereum mainnet and is owned by the ASI 2-of-3 Safe, not the ENS DAO. Like ENS, that owner cannot take or rewrite a registered name; see [Roles and admin powers](../README.md#roles-and-admin-powers). `parentCanControl` is `false` only when every subname level is wrapped in the `.asi` NameWrapper with `PARENT_CANNOT_CONTROL` burned.
 
-The `PaymentCheck` interface is marked experimental in mppx, so this package pins `mppx` to `0.22.x`.
+The `PaymentCheck` interface is marked experimental in mppx, so this package accepts only the mppx versions it is tested against: `0.22.4` up to, not including, `0.24.0`.
 
 ## Tests
 
