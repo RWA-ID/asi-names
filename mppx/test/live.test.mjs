@@ -56,3 +56,39 @@ test(`live: ${liveName} signs and "pays" end to end through mppx`, { skip: !proc
   assert.equal(response.status, 200, body)
   assert.equal(JSON.parse(body).wallet, account.address)
 })
+
+// Native MPP payee check against test.asi's real records: origin https://test.asinames.xyz,
+// wallet = its default EVM address (no Tempo record of its own). The 402 server is a stand-in.
+test('live: payeeCheck verifies a native MPP recipient against test.asi on Tempo', async () => {
+  const { Credential, Method, z } = await import('mppx')
+  const { Mppx: ClientMppx } = await import('mppx/client')
+  const Asi = await import('../dist/index.js')
+  const TEST_ASI_WALLET = '0x924F200B13B25Eef95022a8903CB428cF6371124'
+  const method = Method.from({
+    name: 'tempo', intent: 'charge',
+    schema: { credential: { payload: z.object({ type: z.string() }) }, request: z.object({ amount: z.string(), recipient: z.string() }) },
+  })
+  const run = async (recipient) => {
+    const refused = []
+    const check = Asi.Client.payeeCheck({ readers: { asi: reader }, names: ['asi'], onRefused: (e) => refused.push(e) })
+    const fetch = async (input, init) => {
+      const request = new Request(input, init)
+      if (request.headers.get('authorization')) return new Response('paid')
+      const req = Buffer.from(JSON.stringify({ amount: '1000', currency: '0x20c0000000000000000000000000000000000000', recipient, methodDetails: { chainId: 4217 } })).toString('base64url')
+      const res = new Response('', { status: 402, headers: { 'WWW-Authenticate': `Payment id="live1", realm="test.asinames.xyz", method="tempo", intent="charge", request="${req}", payee-name="test.asi"` } })
+      Object.defineProperty(res, 'url', { value: request.url })
+      return res
+    }
+    const client = ClientMppx.create({
+      fetch, polyfill: false, onChallenge: check.onChallenge,
+      methods: [Method.toClient(method, { async createCredential({ challenge }) { return Credential.serialize({ challenge, payload: { type: 'transaction' } }) } })],
+    })
+    check.attach(client)
+    return { status: (await client.fetch('https://test.asinames.xyz/hello')).status, refused }
+  }
+  const good = await run(TEST_ASI_WALLET)
+  assert.equal(good.status, 200, good.refused[0]?.message)
+  const bad = await run('0x000000000000000000000000000000000000dEaD')
+  assert.equal(bad.status, 402)
+  assert.equal(bad.refused[0].verdict.reason, 'payto-not-listed')
+})

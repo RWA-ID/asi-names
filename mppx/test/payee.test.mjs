@@ -234,3 +234,182 @@ test('concurrent payments keep their own verdicts', async () => {
   const signed = fake.calls.filter((r) => r.headers.get('payment-signature'))
   assert.deepEqual(signed.map((r) => new URL(r.url).origin), [ORIGIN])
 })
+
+// ---------------------------------------------------------------------------------------------
+// Native MPP challenges (`WWW-Authenticate: Payment`): recipient + split recipients on a chain.
+// ---------------------------------------------------------------------------------------------
+import { Credential, Method, z } from 'mppx'
+import { parseChallenges } from '../dist/client/payeeCheck.js'
+
+const TEMPO_COIN = toCoinType(4217)
+const partner = privateKeyToAccount(generatePrivateKey()).address
+asiNames['tempo.asi'] = { origins: ORIGIN, addrs: { [TEMPO_COIN]: payee } }
+asiNames['split.asi'] = { origins: ORIGIN, addrs: { [TEMPO_COIN]: payee }, payto: `eip155:4217:${partner}` }
+asiExpiries.tempo = NOW + YEAR
+asiExpiries.split = NOW + YEAR
+
+const stubMethod = (name) => {
+  const method = Method.from({
+    name,
+    intent: 'charge',
+    schema: { credential: { payload: z.object({ type: z.string() }) }, request: z.object({ amount: z.string(), recipient: z.string() }) },
+  })
+  return Method.toClient(method, {
+    async createCredential({ challenge }) {
+      return Credential.serialize({ challenge, payload: { type: 'transaction' } })
+    },
+  })
+}
+
+/** A fake MPP server: 402 with a `Payment` challenge until an `Authorization: Payment` arrives. */
+function mppServer({ name, method = 'tempo', recipient = payee, chainId = 4217, splits, extra = '' } = {}) {
+  const calls = []
+  const fetch = async (input, init) => {
+    const request = new Request(input, init)
+    calls.push(request)
+    if (/^Payment /.test(request.headers.get('authorization') ?? '')) return new Response('paid', { status: 200 })
+    const req = { amount: '10000', currency: '0x20c0000000000000000000000000000000000000', recipient }
+    const methodDetails = { ...(chainId !== undefined && { chainId }), ...(splits && { splits }) }
+    if (Object.keys(methodDetails).length) req.methodDetails = methodDetails
+    const encoded = Buffer.from(JSON.stringify(req)).toString('base64url')
+    const params = [`id="ch1"`, `realm="api.example"`, `method="${method}"`, `intent="charge"`, `request="${encoded}"`]
+    if (name) params.push(`payee-name="${name}"`)
+    const res = new Response('payment required', {
+      status: 402,
+      headers: { 'WWW-Authenticate': `${extra}Payment ${params.join(', ')}` },
+    })
+    Object.defineProperty(res, 'url', { value: request.url })
+    return res
+  }
+  return { fetch, calls }
+}
+
+function mppClient(fake, options = {}, method = 'tempo') {
+  const refused = []
+  const verdicts = []
+  const check = Asi.Client.payeeCheck({
+    readers: { asi: reader({ names: asiNames, expiries: asiExpiries, ...options.asi }), eth: reader({ names: ethNames, expiries: ethExpiries }) },
+    onRefused: (e) => refused.push(e),
+    onVerdict: (v) => verdicts.push(v),
+    ...options.check,
+  })
+  const mppx = Mppx.create({ methods: [stubMethod(method)], fetch: fake.fetch, polyfill: false, onChallenge: check.onChallenge })
+  check.attach(mppx)
+  return { mppx, refused, verdicts }
+}
+
+const mppPaid = (fake) => fake.calls.some((r) => /^Payment /.test(r.headers.get('authorization') ?? ''))
+
+test('native MPP: pays a recipient bound to the declared payee-name on Tempo', async () => {
+  const fake = mppServer({ name: 'tempo.asi' })
+  const { mppx, verdicts } = mppClient(fake)
+  assert.equal((await mppx.fetch(URL_)).status, 200)
+  assert.equal(mppPaid(fake), true)
+  assert.equal(verdicts[0].verdict, true)
+  assert.equal(verdicts[0].name, 'tempo.asi')
+})
+
+test('native MPP: declines a recipient the declared name does not hold', async () => {
+  const fake = mppServer({ name: 'tempo.asi', recipient: stranger })
+  const { mppx, refused } = mppClient(fake)
+  assert.equal((await mppx.fetch(URL_)).status, 402)
+  assert.equal(mppPaid(fake), false)
+  assert.equal(refused[0].verdict.reason, 'payto-not-listed')
+})
+
+test('native MPP: declines when another origin declares the name', async () => {
+  const fake = mppServer({ name: 'tempo.asi' })
+  const { mppx, refused } = mppClient(fake)
+  assert.equal((await mppx.fetch('https://evil.example/x')).status, 402)
+  assert.equal(refused[0].verdict.reason, 'origin-not-listed')
+})
+
+test('native MPP: a tempo challenge with no chainId is checked on Tempo mainnet', async () => {
+  const good = mppServer({ name: 'tempo.asi', chainId: undefined })
+  assert.equal((await mppClient(good).mppx.fetch(URL_)).status, 200)
+  // On Base the name holds no address for this recipient: a chainId the name does not cover fails.
+  const base = mppServer({ name: 'tempo.asi', chainId: 8453, recipient: stranger })
+  assert.equal((await mppClient(base).mppx.fetch(URL_)).status, 402)
+})
+
+test('native MPP: every split recipient must be bound too', async () => {
+  const bound = mppServer({ name: 'split.asi', splits: [{ amount: '100', recipient: partner }] })
+  const ok = mppClient(bound)
+  assert.equal((await ok.mppx.fetch(URL_)).status, 200)
+  assert.equal(ok.verdicts.length, 2)
+
+  const leak = mppServer({ name: 'split.asi', splits: [{ amount: '100', recipient: stranger }] })
+  const run = mppClient(leak)
+  assert.equal((await run.mppx.fetch(URL_)).status, 402)
+  assert.equal(mppPaid(leak), false)
+  assert.equal(run.refused[0].verdict.reason, 'payto-not-listed')
+})
+
+test('native MPP: a challenge with no payee-name pays by default, declines under missing: require', async () => {
+  assert.equal((await mppClient(mppServer({})).mppx.fetch(URL_)).status, 200)
+  const b = mppServer({})
+  const run = mppClient(b, { check: { missing: 'require' } })
+  assert.equal((await run.mppx.fetch(URL_)).status, 402)
+  assert.equal(mppPaid(b), false)
+})
+
+test('native MPP: reads payee-name from the matching challenge among several schemes', async () => {
+  const fake = mppServer({ name: 'tempo.asi', recipient: stranger, extra: 'Basic realm="x", Bearer abc==, ' })
+  const run = mppClient(fake)
+  assert.equal((await run.mppx.fetch(URL_)).status, 402)
+  assert.equal(run.refused[0].verdict.reason, 'payto-not-listed')
+})
+
+test('expect: checks a pinned payee when the server declares nothing (native and x402)', async () => {
+  const expect = { [ORIGIN]: 'tempo.asi' }
+  const good = mppServer({})
+  assert.equal((await mppClient(good, { check: { expect } }).mppx.fetch(URL_)).status, 200)
+
+  const swapped = mppServer({ recipient: stranger })
+  const run = mppClient(swapped, { check: { expect } })
+  assert.equal((await run.mppx.fetch(URL_)).status, 402)
+  assert.equal(run.refused[0].verdict.reason, 'payto-not-listed')
+
+  const x = server({ payTo: stranger })
+  const xrun = client(x, { check: { expect: (origin) => (origin === ORIGIN ? 'shop.asi' : undefined) } })
+  assert.equal((await xrun.mppx.fetch(URL_)).status, 402)
+  assert.equal(xrun.refused[0].verdict.reason, 'payto-not-listed')
+})
+
+test('expect: refuses a 402 that declares a different name than the pinned one', async () => {
+  const fake = mppServer({ name: 'split.asi' })
+  const run = mppClient(fake, { check: { expect: { [ORIGIN]: 'tempo.asi' } } })
+  assert.equal((await run.mppx.fetch(URL_)).status, 402)
+  assert.match(run.refused[0].message, /declares split\.asi, but you expect tempo\.asi/)
+})
+
+test('expect: origins it does not cover fall back to the declared name', async () => {
+  const fake = mppServer({ name: 'tempo.asi' })
+  assert.equal((await mppClient(fake, { check: { expect: { 'https://other.example': 'x.asi' } } }).mppx.fetch(URL_)).status, 200)
+})
+
+test('native MPP: a method with no onchain recipient is refused when a name applies, paid under inconclusive: allow', async () => {
+  const a = mppServer({ name: 'tempo.asi', method: 'stripe', recipient: 'acct_123' })
+  const run = mppClient(a, {}, 'stripe')
+  assert.equal((await run.mppx.fetch(URL_)).status, 402)
+  assert.match(run.refused[0].message, /stripe method pays no onchain recipient/)
+
+  const b = mppServer({ name: 'tempo.asi', method: 'stripe', recipient: 'acct_123' })
+  assert.equal((await mppClient(b, { check: { inconclusive: 'allow' } }, 'stripe').mppx.fetch(URL_)).status, 200)
+
+  // No name declared or pinned: nothing to check, pays as before.
+  const c = mppServer({ method: 'stripe', recipient: 'acct_123' })
+  assert.equal((await mppClient(c, {}, 'stripe').mppx.fetch(URL_)).status, 200)
+})
+
+test('parseChallenges: schemes, quoted-pairs, token68 and repeated params', () => {
+  const list = parseChallenges('Basic realm="a\\"b", Bearer abc==, Payment id="x", payee-name=shop.asi, id="y"')
+  assert.deepEqual(list.map((c) => c.scheme), ['basic', 'bearer', 'payment'])
+  assert.equal(list[0].params.realm, 'a"b')
+  assert.equal(list[2].params.id, 'x')
+  assert.equal(list[2].params['payee-name'], 'shop.asi')
+})
+
+test('rejects a bad expect', () => {
+  assert.throws(() => Asi.Client.payeeCheck({ readers: { asi: reader(), eth: reader() }, expect: 'shop.asi' }), /expect/)
+})

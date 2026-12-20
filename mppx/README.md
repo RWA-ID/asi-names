@@ -49,7 +49,13 @@ const mppx = Mppx.create({
 
 ## Client: check who you pay (`payeeCheck`)
 
-A 402 can name its payee: the x402 [`payee-name`](https://x402id.dev) extension declares a `.asi` or `.eth` name, and that name lists the origins it serves (`org.x402.origins`) and the accounts it is paid at (its address record, or `org.x402.payto`). `payeeCheck` reads those records before mppx signs anything, and declines the payment when the claim does not hold.
+A 402 can name its payee, or you can name it yourself. The name is a `.asi` or `.eth` name that lists the origins it serves (`org.x402.origins`) and the accounts it is paid at (its address record, or `org.x402.payto`). `payeeCheck` reads those records before mppx signs anything, and declines the payment when the claim does not hold. The MPP charge intent asks exactly this of clients: verify the recipient when possible, and warn about unknown ones.
+
+Where the name comes from:
+
+- **x402** (`PAYMENT-REQUIRED`): the [`payee-name`](https://x402id.dev) extension. The account checked is `payTo`.
+- **Native MPP** (`WWW-Authenticate: Payment`): a `payee-name` auth-param on the challenge, a custom parameter as the MPP core spec allows (`#req-core-061`): `Payment id="…", method="tempo", intent="charge", request="…", payee-name="shop.asi"`. The accounts checked are `recipient` and every split recipient, on `methodDetails.chainId` (Tempo mainnet when a `tempo` challenge names no chain). Methods `tempo` and `evm`.
+- **`expect`**: your own pin per origin, for servers that declare nothing: `expect: { 'https://api.example': 'shop.asi' }`, or a function of the origin. A 402 that declares a different name is refused.
 
 ```ts
 import * as Asi from '@asi-names/mppx'
@@ -65,15 +71,15 @@ const mppx = Mppx.create({ methods: [evm({ account })], onChallenge: payee.onCha
 payee.attach(mppx) // required: see below
 ```
 
-- **Pays** when the declared name is live, lists the origin that answered with the 402, and holds the `payTo` for that network.
-- **Declines** (nothing signed, the 402 is returned) when the origin or `payTo` is not on the name, the name is expired or unregistered, or the name is not `.asi`/`.eth`. A name inside its grace period, a name with no records, or an RPC failure also declines, unless you set `inconclusive: 'allow'`.
-- **No name declared**: pays by default. With `missing: 'require'`, it declines every payee that does not bind its `payTo` to a name.
+- **Pays** when the name is live, lists the origin that answered with the 402, and holds every account the payment reaches on that chain.
+- **Declines** (nothing signed, the 402 is returned) when the origin, the `payTo`, the `recipient` or a split recipient is not on the name, the name is expired or unregistered, or the name is not `.asi`/`.eth`. A name inside its grace period, a name with no records, an RPC failure, or a method with no onchain recipient to compare (such as Stripe's card rail) also declines, unless you set `inconclusive: 'allow'`.
+- **No name declared or expected**: pays by default. With `missing: 'require'`, it declines every payee that does not bind its `payTo` to a name.
 
-Options: `client` (Ethereum mainnet `PublicClient`), `names` (`['asi', 'eth']` by default), `missing`, `inconclusive`, `onVerdict(verdict, { origin, challenge })` for logs and receipts, `onRefused(error)`, and `next`, your own `onChallenge`, called only when the payee holds.
+Options: `client` (Ethereum mainnet `PublicClient`), `names` (`['asi', 'eth']` by default), `expect`, `missing`, `inconclusive`, `onVerdict(verdict, { origin, challenge })` for logs and receipts, `onRefused(error)`, and `next`, your own `onChallenge`, called only when the payee holds.
 
 **Why two hooks.** mppx's `onChallenge` is the only hook that can decline a payment, but it is not told which origin answered. `attach(mppx)` registers a `challenge.received` observer that reads the origin from the 402 response itself (never `resource.url`, which the server writes) and starts the lookup; `onChallenge` waits for that verdict. If `attach` was never called, `onChallenge` throws instead of paying.
 
-Scope: x402 challenges (`PAYMENT-REQUIRED`). A native MPP challenge (`WWW-Authenticate: Payment`) has no payee-name field yet, so it counts as undeclared. A `challenge.received` handler of your own that returns a credential skips `onChallenge`, and so this check.
+A `challenge.received` handler of your own that returns a credential skips `onChallenge`, and so this check.
 
 ## Wire format
 
@@ -94,8 +100,8 @@ The `PaymentCheck` interface is marked experimental in mppx, so this package acc
 ## Tests
 
 ```sh
-npm test          # a real mppx server and client against a fake .asi chain; payeeCheck against a fake x402 server
-npm run test:live # .asi reads on Ethereum mainnet (ASI_RPC overrides the RPC)
+npm test          # a real mppx server and client against a fake .asi chain; payeeCheck against fake x402 and native MPP servers
+npm run test:live # .asi reads on Ethereum mainnet (ASI_RPC overrides the RPC), incl. a native MPP payee check against test.asi
 ```
 
 MIT

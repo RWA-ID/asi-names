@@ -2,6 +2,7 @@ import { asiReader, ASI_NAMESPACE } from '@asi-names/payee'
 import {
   declaredName,
   ETH_NAMESPACE,
+  EXTENSION_KEY,
   toOrigin,
   verifyPayee,
   viemReader,
@@ -44,6 +45,11 @@ type Decision = { readonly pay: true } | { readonly pay: false; readonly error: 
 
 const PAY: Decision = { pay: true }
 const X402_ID_PREFIX = 'x402:'
+/** Tempo mainnet: the chain a `tempo` challenge pays on when it names none. */
+const TEMPO_MAINNET = 4217
+/** MPP methods whose `recipient` (and split recipients) are EVM addresses on `methodDetails.chainId`. */
+const EVM_METHODS = new Set(['tempo', 'evm'])
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/
 
 /**
  * Verifies a 402's `payee-name` claim before mppx pays it: the declared .asi (or .eth) name must
@@ -57,9 +63,17 @@ const X402_ID_PREFIX = 'x402:'
  * attempt. `onChallenge` refuses an attempt the observer never saw, so a missing `attach` cannot
  * fail open.
  *
- * Today this covers x402 challenges (`PAYMENT-REQUIRED`), whose top-level `extensions` carry
- * `payee-name`. Native MPP challenges (`WWW-Authenticate: Payment`) define no payee name yet: they
- * count as undeclared, so they pay under `missing: 'if-declared'` and are refused under `'require'`.
+ * It covers both kinds of challenge mppx pays:
+ * - x402 (`PAYMENT-REQUIRED`): the name is the `payee-name` extension; the account is `payTo`.
+ * - Native MPP (`WWW-Authenticate: Payment`): the name is a `payee-name` auth-param on the
+ *   challenge (a custom parameter, which the MPP core spec allows); the accounts are `recipient`
+ *   and every split recipient, on `methodDetails.chainId` (Tempo mainnet when a `tempo` challenge
+ *   names no chain). Each one must be bound to the name.
+ *
+ * `expect` pins the payee per origin, so a server that declares nothing is still checked: the
+ * MPP charge intent says clients SHOULD verify the recipient and warn about unknown ones.
+ * A method with no onchain recipient (such as Stripe's card rail) cannot be checked, and is
+ * refused when a name applies unless `inconclusive: 'allow'`.
  *
  * @example
  * ```ts
@@ -77,11 +91,14 @@ export function payeeCheck(config: payeeCheck.Config): payeeCheck.PayeeCheck {
     onVerdict,
     onRefused,
     next,
+    expect,
   } = config
   if (missing !== 'if-declared' && missing !== 'require') throw new TypeError(`payeeCheck: bad \`missing\`: ${missing}`)
   if (inconclusive !== 'refuse' && inconclusive !== 'allow')
     throw new TypeError(`payeeCheck: bad \`inconclusive\`: ${inconclusive}`)
   if (names.length === 0) throw new TypeError('payeeCheck: `names` lists no naming root')
+  if (expect !== undefined && typeof expect !== 'function' && !isRecord(expect))
+    throw new TypeError('payeeCheck: `expect` must map origins to names, or be a function of the origin')
 
   const roots = new Map<string, { reader: EnsReader; namespace: Namespace }>()
   for (const root of names) {
@@ -101,6 +118,9 @@ export function payeeCheck(config: payeeCheck.Config): payeeCheck.PayeeCheck {
     error: new PayeeRefused(`payee-name: ${message}`, verdict),
   })
 
+  const pinned = (origin: string): string | undefined =>
+    typeof expect === 'function' ? expect(origin) : expect?.[origin]
+
   async function decide(payload: ChallengeReceived): Promise<Decision> {
     const { challenge } = payload
     const request = (challenge.request ?? {}) as Record<string, unknown>
@@ -112,31 +132,50 @@ export function payeeCheck(config: payeeCheck.Config): payeeCheck.PayeeCheck {
       typeof request.payTo === 'string' &&
       typeof request.network === 'string' &&
       !('recipient' in request)
-    // mppx keeps only extensions shaped `{ info, schema }`. Read the 402's own header first, so a
-    // name declared in a loosely shaped extension is still checked instead of silently skipped.
-    const extensions = x402 ? (headerExtensions(payload.response) ?? (isRecord(request.extensions) ? request.extensions : undefined)) : undefined
-    const pr: PaymentRequiredLike = {
-      accepts: [{ network: String(request.network), payTo: String(request.payTo) }],
-      extensions,
-    }
-    const name = x402 ? declaredName(pr) : undefined
-    if (!name) return missing === 'require' ? refuse('the 402 declares no payee name and one is required', null) : PAY
 
     // The origin that answered with the 402, from the client's own response; never `resource.url`,
     // which the server writes.
     const origin = toOrigin(responseUrl(payload.response) || inputUrl(payload.input))
+    const expected = origin ? pinned(origin) : undefined
+
+    // x402: mppx keeps only extensions shaped `{ info, schema }`, so read the 402's own header
+    // first, and a name declared in a loosely shaped extension is still checked. Native MPP: mppx
+    // drops custom auth-params, so read `payee-name` from the challenge in `WWW-Authenticate`.
+    const declared = x402
+      ? declaredName({
+          accepts: [],
+          extensions: headerExtensions(payload.response) ?? (isRecord(request.extensions) ? request.extensions : undefined),
+        })
+      : nativeDeclaredName(payload.response, challenge.id)
+
+    if (expected && declared && declared.toLowerCase() !== expected.toLowerCase())
+      return refuse(`the 402 declares ${declared}, but you expect ${expected} for ${origin}`, null)
+    const name = expected ?? declared
+    if (!name) return missing === 'require' ? refuse('the 402 declares no payee name and one is required', null) : PAY
     if (!origin) return refuse(`cannot check ${name}: the 402 did not come from an http(s) URL`, null)
 
     const root = roots.get(name.slice(name.lastIndexOf('.') + 1).toLowerCase())
     if (!root) return refuse(`${name} is not a ${accepted} name`, null)
 
-    const verdict = (await verifyPayee(pr, origin, root.reader, { namespace: root.namespace }))?.[0]
-    if (!verdict) return refuse(`no verdict for ${name}`, null)
-    onVerdict?.(verdict, { origin, challenge })
-    if (verdict.verdict === true) return PAY
-    if (verdict.verdict === 'inconclusive' && inconclusive === 'allow') return PAY
-    const what = verdict.verdict === false ? 'does not hold' : 'could not be checked'
-    return refuse(`${name} ${what} for ${origin} (${verdict.reason})`, verdict)
+    const target = x402
+      ? { accepts: [{ network: String(request.network), payTo: String(request.payTo) }] }
+      : nativeTarget(challenge)
+    if ('unverifiable' in target) {
+      // Nothing onchain to compare the name with (a processor-routed method, a missing chain id).
+      if (inconclusive === 'allow') return PAY
+      return refuse(`cannot check ${name}: ${target.unverifiable}`, null)
+    }
+    const pr: PaymentRequiredLike = { accepts: target.accepts, extensions: { [EXTENSION_KEY]: { info: { name } } } }
+
+    const verdicts = await verifyPayee(pr, origin, root.reader, { namespace: root.namespace })
+    if (!verdicts?.length) return refuse(`no verdict for ${name}`, null)
+    for (const verdict of verdicts) onVerdict?.(verdict, { origin, challenge })
+    // Every account the payment reaches (the recipient and each split) must be bound to the name.
+    const failed = verdicts.find((v) => v.verdict === false) ?? verdicts.find((v) => v.verdict === 'inconclusive')
+    if (!failed) return PAY
+    if (failed.verdict === 'inconclusive' && inconclusive === 'allow') return PAY
+    const what = failed.verdict === false ? 'does not hold' : 'could not be checked'
+    return refuse(`${name} ${what} for ${origin} (${failed.reason})`, failed)
   }
 
   const onChallengeReceived = (payload: ChallengeReceived) => {
@@ -199,6 +238,13 @@ export declare namespace payeeCheck {
     readonly onRefused?: ((error: PayeeRefused) => void) | undefined
     /** Your own `onChallenge`, called only for payments whose payee holds. */
     readonly next?: OnChallenge | undefined
+    /**
+     * The payee you expect per origin (`'https://api.example'`, no path), or a function of the
+     * origin. When it returns a name, that name is checked whether or not the 402 declares one,
+     * and a 402 declaring a different name is refused. Origins it does not cover fall back to
+     * the declared name.
+     */
+    readonly expect?: Readonly<Record<string, string>> | ((origin: string) => string | undefined) | undefined
   }
 
   type PayeeCheck = {
@@ -225,6 +271,90 @@ function headerExtensions(response: unknown): Record<string, unknown> | undefine
   } catch {
     return undefined
   }
+}
+
+type Target = { accepts: { network: string; payTo: string }[] } | { unverifiable: string }
+
+/** The accounts a native MPP challenge pays, as x402-style `accepts` entries for `verifyPayee`. */
+function nativeTarget(challenge: Challenge.Challenge): Target {
+  const request = (challenge.request ?? {}) as Record<string, unknown>
+  const method = String(challenge.method)
+  if (!EVM_METHODS.has(method)) return { unverifiable: `the ${method} method pays no onchain recipient this check can read` }
+  const details = isRecord(request.methodDetails) ? request.methodDetails : {}
+  const chainId = typeof details.chainId === 'number' ? details.chainId : method === 'tempo' ? TEMPO_MAINNET : undefined
+  if (chainId === undefined) return { unverifiable: 'the challenge names no chain' }
+  const recipients: unknown[] = [request.recipient]
+  if (Array.isArray(details.splits)) for (const split of details.splits) recipients.push(isRecord(split) ? split.recipient : undefined)
+  if (!recipients.every((r): r is string => typeof r === 'string' && ADDRESS.test(r)))
+    return { unverifiable: 'a recipient is not an EVM address' }
+  return { accepts: recipients.map((payTo) => ({ network: `eip155:${chainId}`, payTo })) }
+}
+
+/** The `payee-name` auth-param of the `Payment` challenge with this id in `WWW-Authenticate`. */
+function nativeDeclaredName(response: unknown, id: unknown): string | undefined {
+  if (typeof id !== 'string' || !isRecord(response) || !(response.headers instanceof Headers)) return undefined
+  const header = response.headers.get('www-authenticate')
+  if (!header) return undefined
+  const matches = parseChallenges(header).filter((c) => c.scheme === 'payment' && c.params.id === id)
+  // An id offered twice is ambiguous: read no name rather than guess which one is paid.
+  return matches.length === 1 ? matches[0]!.params[EXTENSION_KEY] : undefined
+}
+
+const TCHAR = /[!#$%&'*+.^_`|~0-9A-Za-z-]/
+
+/**
+ * Splits a `WWW-Authenticate` value (RFC 9110 §11.6.1) into challenges and their auth-params.
+ * Lenient: a token68 or malformed param is skipped, never fatal. Param names are lowercased.
+ */
+export function parseChallenges(header: string): { scheme: string; params: Record<string, string> }[] {
+  const out: { scheme: string; params: Record<string, string> }[] = []
+  let i = 0
+  const n = header.length
+  const skip = () => {
+    while (i < n && (header[i] === ' ' || header[i] === '\t' || header[i] === ',')) i++
+  }
+  const token = () => {
+    const start = i
+    while (i < n && TCHAR.test(header[i]!)) i++
+    return header.slice(start, i)
+  }
+  const ows = () => {
+    while (i < n && (header[i] === ' ' || header[i] === '\t')) i++
+  }
+  while (i < n) {
+    skip()
+    const word = token()
+    if (!word) {
+      i++
+      continue
+    }
+    const save = i
+    ows()
+    if (header[i] === '=' && out.length > 0) {
+      i++
+      ows()
+      let value = ''
+      if (header[i] === '"') {
+        i++
+        while (i < n && header[i] !== '"') {
+          if (header[i] === '\\' && i + 1 < n) i++
+          value += header[i]
+          i++
+        }
+        i++
+      } else {
+        value = token()
+        // token68 padding such as `abc==`: consume it, it is not an auth-param value.
+        while (i < n && header[i] === '=') i++
+      }
+      const params = out[out.length - 1]!.params
+      if (!(word.toLowerCase() in params)) params[word.toLowerCase()] = value
+    } else {
+      i = save
+      out.push({ scheme: word.toLowerCase(), params: Object.create(null) })
+    }
+  }
+  return out
 }
 
 function responseUrl(response: unknown): string {

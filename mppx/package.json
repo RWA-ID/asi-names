@@ -1,6 +1,6 @@
 {
   "name": "@asi-names/mppx",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": ".asi name identity for mppx (Machine Payments Protocol): an agent signs requests and pays as its .asi name, and refuses to pay a payee whose .asi or .eth name does not hold.",
   "license": "MIT",
   "type": "module",
