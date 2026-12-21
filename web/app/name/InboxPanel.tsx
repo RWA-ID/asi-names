@@ -21,9 +21,19 @@ async function api(path: string, init: RequestInit = {}) {
     throw new Error("messagebox.live could not be reached. Check your connection and try again.");
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `The request failed (${res.status}).`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `The request failed (${res.status}).`), { status: res.status });
   return data;
 }
+
+// The sign-in lasts for this browser tab (sessionStorage), per wallet: switching tiles or names doesn't
+// ask for a new signature. One token reads every inbox the wallet owns. Closing the tab forgets it.
+const tokenKey = (wallet: string) => `messagebox:token:${wallet.toLowerCase()}`;
+const savedToken = (wallet: string | undefined | null) => {
+  try { return wallet ? sessionStorage.getItem(tokenKey(wallet)) : null; } catch { return null; }
+};
+const saveToken = (wallet: string, token: string | null) => {
+  try { if (token) sessionStorage.setItem(tokenKey(wallet), token); else sessionStorage.removeItem(tokenKey(wallet)); } catch {}
+};
 
 /** Only names directly under .asi with email-safe labels get an inbox. */
 export const inboxEligible = (name: string) => {
@@ -93,6 +103,21 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
   const [open, setOpen] = useState<Full | null>(null);
   const [opening, setOpening] = useState(false);
 
+  // Signed in earlier in this tab with this wallet? Reopen without a signature (the token was shown then).
+  useEffect(() => {
+    setToken(null); setMail(null); setSel(null); setOpen(null);
+    const t = savedToken(address);
+    if (!t || !address) return;
+    setToken(t); setShowToken(false);
+    load(t).catch((e) => {
+      const status = (e as { status?: number }).status;
+      if (status === 401) { saveToken(address, null); setToken(null); } // expired or replaced: sign again
+      else if (status === 403 || status === 404) setToken(null); // valid, but this name's inbox isn't open yet
+      else setErr((e as Error).message);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, name]);
+
   async function load(t: string) {
     setRefreshing(true);
     try {
@@ -115,6 +140,7 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
         throw new Error(/reject|denied|cancel/i.test(String((e as Error)?.message)) ? "You cancelled the signature. Nothing changed." : `Your wallet could not sign: ${(e as Error)?.message ?? e}`);
       }
       const r = await api("/api/asi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: m.name, wallet: m.wallet, time: m.time, signature }) });
+      saveToken(address, r.token);
       setToken(r.token); setShowToken(true);
       onReady();
       await load(r.token);
@@ -168,7 +194,7 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
           <span className="text-[22px] text-white">{ready ? "Your inbox is ready" : `Free email for ${name}`}</span>
           <p className="max-w-[52ch]">
             {ready
-              ? "Sign once to read your mail here. Signing also gives a new API token for agents; the old one stops working."
+              ? "Sign once to read your mail here. You stay signed in until you close this tab. Signing also gives a new API token for agents; the old one stops working."
               : `Use ${inbox} for sign-ups, codes and receipts. It receives mail only. If ${name} is sold or expires, the inbox closes and its mail is deleted.`}
           </p>
           {safe ? (
