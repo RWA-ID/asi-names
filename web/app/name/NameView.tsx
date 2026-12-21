@@ -17,6 +17,7 @@ import { humanProof, isTestnet, selfNetworkFromSearch } from "@/lib/self";
 import { SITE, limoHost } from "@/lib/site";
 import { HumanPanel } from "./HumanPanel";
 import { SubnamePanel } from "./SubnamePanel";
+import { InboxPanel } from "./InboxPanel";
 
 const CHAINS: [number, string, string][] = [[1, "Ethereum", "/chains/ethereum.png"], [8453, "Base", "/chains/base.webp"], [42161, "Arbitrum", "/chains/arbitrum.webp"], [10, "Optimism", "/chains/optimism.webp"], [137, "Polygon", "/chains/polygon.webp"], [4663, "Robinhood Chain", "/chains/robinhood.webp"], [4217, "Tempo", "/chains/tempo.png"]];
 const TEXTS: [string, string][] = [["description", "Description"], ["url", "Website"], ["avatar", "Avatar"], ["com.twitter", "X / Twitter"], ["com.github", "GitHub"], ["email", "Email"]];
@@ -209,6 +210,7 @@ export function NameView() {
               <HumanPanel name={name} owner={info.owner} wrapped={info.wrapped} network={selfNet} human={human} busy={busy}
                 run={(build, done) => doRun(build, done)} recheck={() => { setHuman(null); setHumanTick((t) => t + 1); }} />
             )}
+            {mine && info.owner && <InboxPanel name={name} owner={info.owner} />}
             {mine && address && info.wrapped && (
               <SubnamePanel name={name} me={address} busy={busy} run={(build, done) => doRun(build, done)} />
             )}
