@@ -17,7 +17,7 @@ import { humanProof, isTestnet, selfNetworkFromSearch } from "@/lib/self";
 import { SITE, limoHost } from "@/lib/site";
 import { HumanPanel } from "./HumanPanel";
 import { SubnamePanel } from "./SubnamePanel";
-import { InboxPanel } from "./InboxPanel";
+import { InboxPanel, inboxEligible, useInboxReady } from "./InboxPanel";
 
 const CHAINS: [number, string, string][] = [[1, "Ethereum", "/chains/ethereum.png"], [8453, "Base", "/chains/base.webp"], [42161, "Arbitrum", "/chains/arbitrum.webp"], [10, "Optimism", "/chains/optimism.webp"], [137, "Polygon", "/chains/polygon.webp"], [4663, "Robinhood Chain", "/chains/robinhood.webp"], [4217, "Tempo", "/chains/tempo.png"]];
 const TEXTS: [string, string][] = [["description", "Description"], ["url", "Website"], ["avatar", "Avatar"], ["com.twitter", "X / Twitter"], ["com.github", "GitHub"], ["email", "Email"]];
@@ -38,7 +38,7 @@ export function NameView() {
   const { open } = useAppKit();
   const [info, setInfo] = useState<Info | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
-  const [tab, setTab] = useState<"records" | "renew" | null>(null);
+  const [tab, setTab] = useState<"records" | "renew" | "inbox" | null>(null);
   const [allChains, setAllChains] = useState(false);
   const [primary, setPrimary] = useState<string | null>(null);
   const [renewPrice, setRenewPrice] = useState<string | null>(null);
@@ -86,6 +86,10 @@ export function NameView() {
     asi.getPrice(name, { token: "USDC" }).then((p) => setRenewPrice(`$${(Number(p.base) / 1e6).toFixed(2)}`)).catch(() => {});
   }, [name]);
 
+  // The free inbox at messagebox.live: names directly under .asi only, shown to their owner.
+  // (A hook, so it sits above the early returns.)
+  const hasInbox = !!name && inboxEligible(name) && !!info?.owner && !!address && getAddress(info.owner) === getAddress(address);
+  const [inboxReady, setInboxReady] = useInboxReady(name ?? "", address, hasInbox);
   if (err) return <div className="glass p-6 text-[#ffd0c8]">{err}</div>;
   if (!name) return <div className="glass p-6">No name given. <Link href="/register/" className="text-accent underline">Search for one</Link>.</div>;
 
@@ -113,12 +117,14 @@ export function NameView() {
     return txs;
   }, `${name} is now your primary name on every EVM chain.`);
 
-  const ACTIONS: { key: "renew" | "records" | "primary"; t: string; d: string; ownerOnly: boolean }[] = [
+  type ActionKey = "renew" | "records" | "primary" | "inbox";
+  const ACTIONS: { key: ActionKey; t: string; d: string; ownerOnly: boolean }[] = [
     { key: "renew", t: "Renew", d: renewPrice ? `${renewPrice}/yr · ETH, USDC, USDT` : "ETH, USDC, USDT", ownerOnly: false },
     { key: "records", t: "Edit records", d: "Addresses, texts, IPFS site", ownerOnly: true },
     { key: "primary", t: "Primary name", d: isPrimary ? "Set on every EVM chain" : "Show this name instead of 0x…", ownerOnly: true },
+    ...(hasInbox ? [{ key: "inbox" as const, t: "Inbox", d: inboxReady ? "Ready · read your mail" : "Free email for this name", ownerOnly: true }] : []),
   ];
-  const act = (k: "renew" | "records" | "primary") => {
+  const act = (k: ActionKey) => {
     if (!connected) return open();
     if (k === "primary") { if (!isPrimary) makePrimary(); return; }
     setTab(tab === k ? null : k);
@@ -179,7 +185,7 @@ export function NameView() {
 
         {info?.owner && !info.reserved && (
           <>
-            <div className="grid grid-cols-3 gap-2 min-[720px]:gap-[10px]">
+            <div className={`grid gap-2 min-[720px]:gap-[10px] ${ACTIONS.length === 4 ? "grid-cols-2 min-[720px]:grid-cols-4" : "grid-cols-3"}`}>
               {ACTIONS.map((a) => {
                 const locked = a.ownerOnly && connected && !mine;
                 const on = (a.key === "primary" && isPrimary) || tab === a.key;
@@ -187,9 +193,10 @@ export function NameView() {
                   <button key={a.key} type="button" disabled={locked || busy} onClick={() => act(a.key)} aria-pressed={on}
                     className={`glass group flex h-[60px] flex-col items-center justify-center p-2 text-center min-[720px]:h-[132px] min-[720px]:items-stretch min-[720px]:justify-between min-[720px]:p-[22px] min-[720px]:text-left transition-[background-color,translate,outline-color] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${on ? "outline outline-1 outline-[rgba(255,106,61,.5)]" : "enabled:hover:-translate-y-[2px] enabled:hover:bg-[rgba(50,62,170,.5)] enabled:hover:outline enabled:hover:outline-1 enabled:hover:outline-white/30"}`}>
                     <span className="flex items-start justify-between gap-3">
-                      <span className="text-[15px] leading-tight min-[720px]:text-[22px]">{a.t}</span>
+                      <span className={`text-[15px] leading-tight ${ACTIONS.length === 4 ? "min-[720px]:text-[19px] min-[1300px]:text-[22px]" : "min-[720px]:text-[22px]"}`}>{a.t}</span>
                       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] transition-colors max-[719px]:hidden ${on ? "bg-accent" : "bg-white/8 group-enabled:group-hover:bg-white/20"}`}>
-                        {a.key === "primary" && isPrimary ? <svg width="12" height="9" viewBox="0 0 12 9" aria-hidden><path d="M1 4.5l3.5 3.5L11 1" stroke="#04062e" strokeWidth="1.6" fill="none" /></svg>
+                        {a.key === "inbox" && inboxReady && tab !== "inbox" ? <span className="h-2 w-2 rounded-full bg-[#9dffc8]" aria-hidden />
+                          : a.key === "primary" && isPrimary ? <svg width="12" height="9" viewBox="0 0 12 9" aria-hidden><path d="M1 4.5l3.5 3.5L11 1" stroke="#04062e" strokeWidth="1.6" fill="none" /></svg>
                           : tab === a.key ? <Chevron up color="#04062e" /> : <Arrow />}
                       </span>
                     </span>
@@ -204,13 +211,13 @@ export function NameView() {
               const rs = await resolverStep(name, info.wrapped);
               return [...(rs ? [rs] : []), asi.prepareSetRecords(name, r)];
             }, "Records updated.")} />}
+            {tab === "inbox" && hasInbox && <InboxPanel name={name} owner={info.owner} ready={inboxReady} onReady={() => setInboxReady(true)} />}
             <Steps steps={steps} />
             {msg && <div className="glass p-4">{msg}</div>}
             {mine && info.owner && (
               <HumanPanel name={name} owner={info.owner} wrapped={info.wrapped} network={selfNet} human={human} busy={busy}
                 run={(build, done) => doRun(build, done)} recheck={() => { setHuman(null); setHumanTick((t) => t + 1); }} />
             )}
-            {mine && info.owner && <InboxPanel name={name} owner={info.owner} />}
             {mine && address && info.wrapped && (
               <SubnamePanel name={name} me={address} busy={busy} run={(build, done) => doRun(build, done)} />
             )}
