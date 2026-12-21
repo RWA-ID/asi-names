@@ -38,6 +38,10 @@ no keys and never signs**: every write comes back as ready-to-sign steps, each w
 | `site_status` | Whether an uploaded site is unpaid, being paid or hosted, and until when. |
 | `send_transaction` | Broadcasts a signed step. Only .asi contracts, USDC/USDT approvals to the .asi wrapped registrar and a name approval to the NameWrapper are relayed. |
 
+### Email for a name
+
+Every name directly under .asi has a free, receive-only inbox at `<label>@asi.messagebox.live`. It is claimed and read through the separate messagebox.live MCP server, `https://messagebox.live/mcp`: `claim_asi_inbox` (the name's owner signs one message, no transaction), then `list_messages` / `read_message`. This server's instructions tell agents so. People can use https://messagebox.live/asi/ or the Inbox tile on a name's page at asinames.xyz.
+
 ## Safeguards
 
 - **Other suffixes are refused, never converted.** `vitalik.eth` and `jesse.base.eth` are rejected
