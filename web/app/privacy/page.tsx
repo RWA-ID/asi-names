@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Privacy Policy", description: "What 
 export default function Page() {
   return (
     <Legal title="Privacy Policy">
-      <p>This policy explains what information is handled when you use asinames.xyz, its IPFS mirror, the ASI Names MCP server at mcp.asinames.xyz and the <code>@asi-names</code> software packages (together, the &ldquo;Service&rdquo;), operated by the ASI Names operators (&ldquo;we&rdquo;). Questions: <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
+      <p>This policy explains what information is handled when you use asinames.xyz, its IPFS mirror, the ASI Names MCP server at mcp.asinames.xyz and the <code>@asi-names</code> software packages (together, the &ldquo;Service&rdquo;), operated by {SITE.company} (&ldquo;we&rdquo;). Questions: <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
 
       <h2>The short version</h2>
       <ul>

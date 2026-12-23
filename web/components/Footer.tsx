@@ -47,7 +47,7 @@ export function Footer() {
       </div>
       <div aria-hidden className="mt-12 select-none overflow-hidden whitespace-nowrap text-[clamp(64px,16.4vw,236px)] leading-[0.8] tracking-[-0.06em] text-white/6">ASI NAMES</div>
       <div className="mono mt-10 flex flex-wrap justify-between gap-3 text-[12px] tracking-[.06em] text-faint">
-        <span>© {new Date().getFullYear()} ASI Names · Not affiliated with ICANN, ENS Labs or the ENS DAO.</span>
+        <span>© {new Date().getFullYear()} ASI Names, operated by {SITE.company} · Not affiliated with ICANN, ENS Labs or the ENS DAO.</span>
         <span>ENSIP-11 · ENSIP-19 · ERC-1155</span>
       </div>
     </footer>

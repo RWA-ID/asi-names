@@ -1,5 +1,6 @@
 export const SITE = {
   name: "ASI Names",
+  company: "Only Buy Bitcoin LLC",
   url: "https://asinames.xyz",
   description: "Identity for the age of superintelligence. Decentralized, programmable .asi names built to last: one name, portable across EVM chains, owned by you and controlled by your keys.",
   x: "asidomains",

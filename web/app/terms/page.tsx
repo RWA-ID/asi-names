@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Terms & Conditions", description: "T
 export default function Page() {
   return (
     <Legal title="Terms & Conditions">
-      <p>These terms govern your use of asinames.xyz, its IPFS mirror, the MCP server at mcp.asinames.xyz and the <code>@asi-names</code> software packages (the &ldquo;Service&rdquo;), provided by the ASI Names operators (&ldquo;we&rdquo;). By using the Service you agree to these terms and to the <Link href="/privacy/">Privacy Policy</Link> and <Link href="/disclaimer/">Disclaimer</Link>. If you do not agree, do not use the Service.</p>
+      <p>These terms govern your use of asinames.xyz, its IPFS mirror, the MCP server at mcp.asinames.xyz and the <code>@asi-names</code> software packages (the &ldquo;Service&rdquo;), provided by {SITE.company}, which operates ASI Names (&ldquo;we&rdquo;). By using the Service you agree to these terms and to the <Link href="/privacy/">Privacy Policy</Link> and <Link href="/disclaimer/">Disclaimer</Link>. If you do not agree, do not use the Service.</p>
 
       <h2>1. What the Service is</h2>
       <p>The .asi naming system is a set of smart contracts on Ethereum mainnet. The Service is software that helps you read those contracts and prepare transactions for them. Every transaction is signed by you, with your own wallet. We never hold your private keys or funds and cannot sign, reverse or cancel transactions on your behalf. You can use the contracts directly without the Service.</p>
