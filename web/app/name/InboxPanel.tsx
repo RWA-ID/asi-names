@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import type { Address } from "viem";
 import { useWallet } from "@/lib/wallet";
 import { CtaButton, StatusDot } from "@/components/Polish";
+import { RemoteControl } from "./RemoteControl";
 
 const MB = "https://messagebox.live";
 
@@ -17,7 +18,7 @@ type Full = Msg & { to?: string; text?: string | null; html?: string | null; com
 const isLocked = (m: Msg) => m.reasons?.[0]?.code === "sender_not_trusted";
 const titleOf = (m: Msg) => (isLocked(m) ? "Locked: not a trusted sender" : m.risk === "unscreened" ? "Open to screen this message" : m.withheld ? "Withheld: looks dangerous" : m.subject || "(no subject)");
 
-async function api(path: string, init: RequestInit = {}) {
+export async function mbApi(path: string, init: RequestInit = {}) {
   let res: Response;
   try {
     res = await fetch(`${MB}${path}`, init);
@@ -52,7 +53,7 @@ export function useInboxReady(name: string, wallet: Address | undefined | null, 
     if (!enabled || !wallet || !inboxEligible(name)) { setReady(null); return; }
     let live = true;
     setReady(null);
-    api(`/api/asi/message?name=${encodeURIComponent(name)}&wallet=${wallet}`)
+    mbApi(`/api/asi/message?name=${encodeURIComponent(name)}&wallet=${wallet}`)
       .then((m) => { if (live) setReady(!!m.ready); })
       .catch(() => { if (live) setReady(null); });
     return () => { live = false; };
@@ -74,7 +75,7 @@ const sender = (from: string) => {
   return m && m[1] ? { name: m[1], email: m[2]! } : { name: from, email: "" };
 };
 
-function CopyButton({ value, label }: { value: string; label: string }) {
+export function CopyButton({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
     <button type="button" aria-label={label}
@@ -106,6 +107,7 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
   const [sel, setSel] = useState<string | null>(null);
   const [open, setOpen] = useState<Full | null>(null);
   const [opening, setOpening] = useState(false);
+  const [settings, setSettings] = useState(false);
 
   // Signed in earlier in this tab with this wallet? Reopen without a signature (the token was shown then).
   useEffect(() => {
@@ -125,7 +127,7 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
   async function load(t: string) {
     setRefreshing(true);
     try {
-      const r = await api(`/api/inboxes/${encodeURIComponent(inbox)}/messages?limit=100`, { headers: { Authorization: `Bearer ${t}` } });
+      const r = await mbApi(`/api/inboxes/${encodeURIComponent(inbox)}/messages?limit=100`, { headers: { Authorization: `Bearer ${t}` } });
       setMail([...r.messages].sort((a: Msg, b: Msg) => b.received_at.localeCompare(a.received_at)));
     } finally {
       setRefreshing(false);
@@ -136,14 +138,14 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
     if (!walletClient || !address) return;
     setBusy(true); setErr(null);
     try {
-      const m = await api(`/api/asi/message?name=${encodeURIComponent(name)}&wallet=${address}`);
+      const m = await mbApi(`/api/asi/message?name=${encodeURIComponent(name)}&wallet=${address}`);
       let signature: string;
       try {
         signature = await walletClient.signMessage({ account: address, message: m.message });
       } catch (e) {
         throw new Error(/reject|denied|cancel/i.test(String((e as Error)?.message)) ? "You cancelled the signature. Nothing changed." : `Your wallet could not sign: ${(e as Error)?.message ?? e}`);
       }
-      const r = await api("/api/asi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: m.name, wallet: m.wallet, time: m.time, signature }) });
+      const r = await mbApi("/api/asi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: m.name, wallet: m.wallet, time: m.time, signature }) });
       saveToken(address, r.token);
       setToken(r.token); setShowToken(true);
       onReady();
@@ -159,7 +161,7 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
     if (!token) return;
     setSel(id); setOpening(true); setErr(null);
     try {
-      const m: Full = await api(`/api/inboxes/${encodeURIComponent(inbox)}/messages/${id}${reveal ? "?reveal=true" : ""}`, { headers: { Authorization: `Bearer ${token}` } });
+      const m: Full = await mbApi(`/api/inboxes/${encodeURIComponent(inbox)}/messages/${id}${reveal ? "?reveal=true" : ""}`, { headers: { Authorization: `Bearer ${token}` } });
       if (m.command) m.text = [m.command.instructions, m.quoted_untrusted].filter(Boolean).join("\n\n");
       if (!m.text && m.html) m.text = new DOMParser().parseFromString(m.html, "text/html").body.textContent;
       setOpen(m);
@@ -178,7 +180,11 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
         <CopyButton value={inbox} label={`Copy ${inbox}`} />
       </div>
       <div className="flex items-center gap-4">
-        {ready && <a href={`${MB}/remote/?inbox=${encodeURIComponent(inbox)}`} target="_blank" rel="noopener noreferrer" className="mono text-[12px] tracking-[.06em] text-accent hover:text-white">SETTINGS</a>}
+        {ready && !safe && (
+          <button type="button" aria-expanded={settings} onClick={() => setSettings(!settings)} className="mono text-[12px] tracking-[.06em] text-accent hover:text-white">
+            {settings ? "CLOSE REMOTE CONTROL" : "REMOTE CONTROL"}
+          </button>
+        )}
         {ready && <span className="mono flex items-center gap-2 text-[12px] text-muted"><StatusDot tone="ok" /> READY</span>}
         {token && (
           <button type="button" disabled={refreshing} onClick={() => load(token).catch((e) => setErr(e.message))}
@@ -190,11 +196,20 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
     </div>
   );
 
+  const remote = settings && ready && !safe && (
+    <RemoteControl inbox={inbox} onSaved={() => {
+      // Whose mail is readable may have changed: show the list, and nothing that was open, afresh.
+      setSel(null); setOpen(null);
+      if (token) load(token).catch((e) => setErr((e as Error).message));
+    }} />
+  );
+
   // ------------------------------------------------------------------ before signing in
   if (!token) {
     return (
       <div className="glass overflow-hidden">
         {header}
+        {remote}
         <div className="flex flex-col items-center gap-4 px-6 py-10 text-center text-[16px] leading-relaxed text-muted">
           <Envelope />
           <span className="text-[22px] text-white">{ready ? "Your inbox is ready" : `Free email for ${name}`}</span>
@@ -221,6 +236,7 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
     <div className="flex flex-col gap-3">
       <div className="glass overflow-hidden">
         {header}
+        {remote}
         <div className="grid h-[520px] grid-cols-1 min-[900px]:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
           {/* list */}
           <ul aria-label="Messages" className={`min-h-0 overflow-y-auto border-white/8 min-[900px]:border-r ${sel ? "max-[899px]:hidden" : ""}`}>
@@ -272,7 +288,7 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
                   {open.withheld ? (
                     <div className="flex flex-col items-start gap-4 text-[15px] leading-[1.7] text-muted">
                       {isLocked(open)
-                        ? <p>This inbox is limited to trusted senders. To read this message, add its sender in the <a className="text-accent underline underline-offset-2" href={`${MB}/remote/?inbox=${encodeURIComponent(inbox)}`} target="_blank" rel="noopener noreferrer">inbox settings</a>.</p>
+                        ? <p>This inbox is limited to trusted senders. To read this message, add its sender under <button type="button" className="text-accent underline underline-offset-2" onClick={() => setSettings(true)}>Remote control</button>.</p>
                         : <>
                             <p>This message looks dangerous, so its text and files are held back, from your agent too.</p>
                             <button type="button" onClick={() => read(open.id, true)} className="mono rounded-[4px] border border-white/20 px-3 py-[7px] text-[12px] tracking-[.06em] text-white transition-colors hover:border-white hover:bg-white/8">SHOW IT ANYWAY</button>
