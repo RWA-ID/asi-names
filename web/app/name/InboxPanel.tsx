@@ -10,8 +10,12 @@ import { CtaButton, StatusDot } from "@/components/Polish";
 
 const MB = "https://messagebox.live";
 
-type Msg = { id: string; from: string; subject: string | null; snippet: string | null; received_at: string };
-type Full = Msg & { to?: string; text: string | null; html: string | null };
+type Msg = { id: string; from: string; subject: string | null; snippet: string | null; received_at: string; trust?: "owner" | "untrusted"; risk?: "low" | "suspicious" | "dangerous" | "unscreened"; withheld?: boolean; reasons?: { code: string; detail: string }[] };
+type Full = Msg & { to?: string; text?: string | null; html?: string | null; command?: { instructions: string }; quoted_untrusted?: string };
+
+/** Mail from outside the owner's trusted senders: only the settings at messagebox.live/remote/ open it. */
+const isLocked = (m: Msg) => m.reasons?.[0]?.code === "sender_not_trusted";
+const titleOf = (m: Msg) => (isLocked(m) ? "Locked: not a trusted sender" : m.risk === "unscreened" ? "Open to screen this message" : m.withheld ? "Withheld: looks dangerous" : m.subject || "(no subject)");
 
 async function api(path: string, init: RequestInit = {}) {
   let res: Response;
@@ -151,11 +155,12 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
     }
   }
 
-  async function read(id: string) {
+  async function read(id: string, reveal = false) {
     if (!token) return;
     setSel(id); setOpening(true); setErr(null);
     try {
-      const m: Full = await api(`/api/inboxes/${encodeURIComponent(inbox)}/messages/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      const m: Full = await api(`/api/inboxes/${encodeURIComponent(inbox)}/messages/${id}${reveal ? "?reveal=true" : ""}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (m.command) m.text = [m.command.instructions, m.quoted_untrusted].filter(Boolean).join("\n\n");
       if (!m.text && m.html) m.text = new DOMParser().parseFromString(m.html, "text/html").body.textContent;
       setOpen(m);
     } catch (e) {
@@ -173,6 +178,7 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
         <CopyButton value={inbox} label={`Copy ${inbox}`} />
       </div>
       <div className="flex items-center gap-4">
+        {ready && <a href={`${MB}/remote/?inbox=${encodeURIComponent(inbox)}`} target="_blank" rel="noopener noreferrer" className="mono text-[12px] tracking-[.06em] text-accent hover:text-white">SETTINGS</a>}
         {ready && <span className="mono flex items-center gap-2 text-[12px] text-muted"><StatusDot tone="ok" /> READY</span>}
         {token && (
           <button type="button" disabled={refreshing} onClick={() => load(token).catch((e) => setErr(e.message))}
@@ -235,7 +241,7 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
                       <span className="min-w-0 truncate text-[15px] text-white">{s.name}</span>
                       <span className="mono shrink-0 text-[11px] text-faint">{shortWhen(m.received_at)}</span>
                     </span>
-                    <span className="truncate text-[14px] text-white/85">{m.subject || "(no subject)"}</span>
+                    <span className="truncate text-[14px] text-white/85">{m.trust === "owner" && <span className="text-accent">Instruction: </span>}{m.risk === "suspicious" && !m.withheld && <span className="text-[#ff9a8a]">Suspicious: </span>}{titleOf(m)}</span>
                     {m.snippet && <span className="truncate text-[13px] text-faint">{m.snippet}</span>}
                   </button>
                 </li>
@@ -253,14 +259,26 @@ export function InboxPanel({ name, owner, ready, onReady }: { name: string; owne
               <>
                 <div className="border-b border-white/8 px-5 py-4 min-[720px]:px-7 min-[720px]:py-5">
                   <button type="button" onClick={() => { setSel(null); setOpen(null); }} className="mono mb-3 text-[12px] tracking-[.06em] text-accent min-[900px]:hidden">BACK TO INBOX</button>
-                  <h3 className="text-[20px] leading-snug text-white [overflow-wrap:anywhere] min-[720px]:text-[24px]">{open.subject || "(no subject)"}</h3>
+                  <h3 className="text-[20px] leading-snug text-white [overflow-wrap:anywhere] min-[720px]:text-[24px]">{titleOf(open)}</h3>
                   <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[14px]">
                     <span className="min-w-0 [overflow-wrap:anywhere]"><span className="text-white">{from.name}</span>{from.email && <span className="text-faint"> &lt;{from.email}&gt;</span>}</span>
                     <span className="mono shrink-0 text-[12px] text-faint">{longWhen(open.received_at)}</span>
                   </div>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 min-[720px]:px-7">
-                  <p className="whitespace-pre-wrap text-[15px] leading-[1.7] text-white/90 [overflow-wrap:anywhere]">{(open.text || "(This message has no text.)").trim()}</p>
+                  {!!open.reasons?.length && !isLocked(open) && (
+                    <p className="mb-4 text-[14px] leading-relaxed text-[#ff9a8a]">{[...new Set(open.reasons.map((r) => r.detail))].join(" ")}</p>
+                  )}
+                  {open.withheld ? (
+                    <div className="flex flex-col items-start gap-4 text-[15px] leading-[1.7] text-muted">
+                      {isLocked(open)
+                        ? <p>This inbox is limited to trusted senders. To read this message, add its sender in the <a className="text-accent underline underline-offset-2" href={`${MB}/remote/?inbox=${encodeURIComponent(inbox)}`} target="_blank" rel="noopener noreferrer">inbox settings</a>.</p>
+                        : <>
+                            <p>This message looks dangerous, so its text and files are held back, from your agent too.</p>
+                            <button type="button" onClick={() => read(open.id, true)} className="mono rounded-[4px] border border-white/20 px-3 py-[7px] text-[12px] tracking-[.06em] text-white transition-colors hover:border-white hover:bg-white/8">SHOW IT ANYWAY</button>
+                          </>}
+                    </div>
+                  ) : <p className="whitespace-pre-wrap text-[15px] leading-[1.7] text-white/90 [overflow-wrap:anywhere]">{(open.text || "(This message has no text.)").trim()}</p>}
                 </div>
               </>
             )}
