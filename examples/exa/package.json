@@ -1,0 +1,16 @@
+{
+  "name": "asi-exa-example",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Example: resolve .asi names next to Exa search results, and earn from registrations with your own router.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "search": "node search.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.1.0",
+    "viem": "2.47.4"
+  }
+}
