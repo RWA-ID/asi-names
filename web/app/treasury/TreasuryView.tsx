@@ -1,11 +1,11 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import { ASI_CONTRACTS } from "@asi-names/sdk";
 import { shortAddr } from "@/lib/asi";
 import { SITE } from "@/lib/site";
 import {
-  ASSETS, BUCKETS, PLAN, TEAM, fetchTreasury, fmtAmount, fmtBalances, fmtUsd, inPlan, labelOf, sumByAsset, usdBalance, usdOf, usdTotal,
-  type BucketId, type Move, type Treasury,
+  ASSETS, BUCKETS, LIST_START, PLAN, TEAM, fetchTreasury, fmtAmount, fmtBalances, fmtUsd, inPlan, labelOf, shareOf, sumByAsset, usdBalance, usdOf, usdTotal,
+  type BucketId, type Move, type Sale, type Treasury,
 } from "@/lib/treasury";
 import { Kicker, StatusDot, fmtLong } from "@/components/Polish";
 
@@ -36,16 +36,16 @@ export function TreasuryView() {
     <div className="flex flex-col gap-[clamp(64px,8vw,112px)]">
       <header className="flex flex-col gap-7">
         <Kicker>TREASURY</Kicker>
-        <h1 className="m-0 text-[clamp(52px,7.2vw,104px)] font-normal leading-[0.94] tracking-[-0.05em]">Where every <span className="text-accent">.asi fee</span> goes.</h1>
+        <h1 className="m-0 text-[clamp(52px,7.2vw,104px)] font-normal leading-[0.94] tracking-[-0.05em]">Where <span className="text-accent">.asi fees</span> go.</h1>
         <p className="max-w-[760px] text-[18px] leading-relaxed text-muted">
           Registration and renewal fees collect in the .asi contracts. The contracts can only send them to one place: the .asi Safe
-          {t && <>, <AddrLink a={t.safe.address} />, where {t.safe.threshold} of {t.safe.owners.length} signers must approve every payment</>}. This page reads both from Ethereum.
+          {t && <>, <AddrLink a={t.safe.address} />, where {t.safe.threshold} of {t.safe.owners.length} signers must approve each payment</>}. This page reads both from Ethereum.
         </p>
         <Status t={t} err={err} />
         {t && <Stats t={t} />}
       </header>
       <Plan t={t} />
-      {t && <><SafeActivity t={t} /><Sales t={t} /></>}
+      {t && <><SafeActivity t={t} /><Contracts t={t} /></>}
       <Notes />
     </div>
   );
@@ -60,9 +60,10 @@ function Status({ t, err }: { t: Treasury | null; err: string | null }) {
 }
 
 function Stats({ t }: { t: Treasury }) {
+  const count = (kind: Sale["kind"], word: string) => { const n = t.sales.filter((s) => s.kind === kind).length; return `${n} ${word}${n === 1 ? "" : "s"}`; };
   const items: [string, string, string][] = [
     ["Fees collected", fmtUsd(usdTotal(t.sales, t.ethUsd)), fmtBalances(sumByAsset(t.sales))],
-    ["Paid names", String(new Set(t.sales.map((s) => s.name)).size), `${t.sales.filter((s) => s.kind === "register").length} registrations, ${t.sales.filter((s) => s.kind === "renew").length} renewals`],
+    ["Paid names", String(new Set(t.sales.map((s) => s.name)).size), `${count("register", "registration")}, ${count("renew", "renewal")}`],
     ["Waiting in the contracts", fmtUsd(usdBalance(t.waiting, t.ethUsd)), fmtBalances(t.waiting)],
     ["In the Safe", fmtUsd(usdBalance(t.inSafe, t.ethUsd)), fmtBalances(t.inSafe)],
   ];
@@ -77,7 +78,7 @@ function Stats({ t }: { t: Treasury }) {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-[14px] text-faint">Dollar values use today&rsquo;s ETH price, {fmtUsd(t.ethUsd)}.</p>
+      <p className="mt-3 text-[14px] text-faint">Fees and names are counted from December 17, 2026. Dollar values use today&rsquo;s ETH price, {fmtUsd(t.ethUsd)}.</p>
     </div>
   );
 }
@@ -107,7 +108,7 @@ function Plan({ t }: { t: Treasury | null }) {
   const [active, setActive] = useState<BucketId | null>(null);
   const started = (t?.updatedAt ?? 0) >= PLAN.start;
   const eth = t?.ethUsd ?? 0;
-  const revenue = t ? usdTotal(t.sales.filter(inPlan), eth) : 0;
+  const revenue = sumByAsset(t ? t.sales.filter(inPlan) : []);
   const paid = (id: BucketId) => (t ? usdTotal(t.payments.filter((p) => inPlan(p) && labelOf(p)?.bucket === id), eth) : 0);
   const on = BUCKETS.find((b) => b.id === active);
 
@@ -117,36 +118,35 @@ function Plan({ t }: { t: Treasury | null }) {
         <h2 className={H2}>The {PLAN.year} split</h2>
         <p className="max-w-[720px] text-[17px] leading-relaxed text-muted">
           {started
-            ? <>Fees paid since January 1, {PLAN.year}, divided by the published plan. &ldquo;Paid out&rdquo; is what has left the Safe for each purpose.</>
-            : <>This is how fees paid from January 1, {PLAN.year} are divided. Earlier fees are not part of the split.</>}
+            ? <>What each category has built up from fees paid since January 1, {PLAN.year}.</>
+            : <>What each category builds up from fees paid from January 1, {PLAN.year}. Earlier fees are not part of the split.</>}
+          {" "}The amounts grow with each registration and renewal. They are a running calculation: the money stays together in the contracts, then in the Safe.
         </p>
       </div>
       <div className="grid items-center gap-8 min-[900px]:grid-cols-[minmax(260px,1fr)_2fr] min-[900px]:gap-12">
         <Donut active={active} setActive={setActive} center={
           on ? <><span className="text-[44px] leading-none tracking-[-0.04em]">{on.pct}%{on.atLeast && "+"}</span><span className="mt-2 max-w-[150px] text-[14px] text-muted">{on.name}</span></>
-            : started ? <><span className="text-[34px] leading-none tracking-[-0.04em]">{fmtUsd(revenue)}</span><span className="mt-2 text-[14px] text-muted">{PLAN.year} fees</span></>
+            : started ? <><span className="text-[34px] leading-none tracking-[-0.04em]">{fmtUsd(usdBalance(revenue, eth))}</span><span className="mt-2 text-[14px] text-muted">{PLAN.year} fees</span></>
             : <><span className="text-[34px] leading-none tracking-[-0.04em]">{PLAN.year}</span><span className="mt-2 text-[14px] text-muted">From January 1</span></>
         } />
         <ul className="flex flex-col gap-2">
           {BUCKETS.map((b) => {
-            const share = (revenue * b.pct) / 100, out = paid(b.id);
+            const share = shareOf(revenue, b.pct), usd = usdBalance(share, eth), out = paid(b.id);
             return (
-              <li key={b.id} onPointerEnter={() => setActive(b.id)} onPointerLeave={() => setActive(null)} className={`glass flex flex-col gap-3 px-5 py-4 transition-colors ${active === b.id ? "bg-[rgba(50,62,170,.6)]" : ""}`}>
-                <div className="flex items-center gap-4">
-                  <span aria-hidden className="h-4 w-4 shrink-0 rounded-[4px]" style={{ background: b.color }} />
+              <li key={b.id} onPointerEnter={() => setActive(b.id)} onPointerLeave={() => setActive(null)} className={`glass flex flex-col gap-2 px-5 py-4 transition-colors ${active === b.id ? "bg-[rgba(50,62,170,.6)]" : ""}`}>
+                <div className="flex items-start gap-4">
+                  <span aria-hidden className="mt-[6px] h-4 w-4 shrink-0 rounded-[4px]" style={{ background: b.color }} />
                   <div className="min-w-0 flex-1">
                     <div className="text-[18px]">{b.name}</div>
                     <div className="text-[14px] text-faint">{b.what}</div>
                   </div>
-                  <div className="text-[24px] tabular-nums tracking-[-0.03em]">{b.pct}%{b.atLeast && "+"}</div>
+                  <div className="flex shrink-0 items-baseline gap-3 tabular-nums">
+                    <span className="text-[16px] text-muted">{b.pct}%{b.atLeast && "+"}</span>
+                    {t && <span className="text-[26px] leading-none tracking-[-0.03em]">{fmtUsd(usd)}</span>}
+                  </div>
                 </div>
-                {started && (
-                  <dl className="grid grid-cols-3 gap-3 border-t border-white/10 pt-3 text-[15px] tabular-nums">
-                    {([["Share", share], ["Paid out", out], [out > share ? "Over by" : "Left", Math.abs(share - out)]] as const).map(([k, v]) => (
-                      <div key={k}><dt className="text-[13px] text-faint">{k}</dt><dd className="m-0">{fmtUsd(v)}</dd></div>
-                    ))}
-                  </dl>
-                )}
+                {t && <div className="text-right text-[14px] tabular-nums text-faint">{ASSETS.map((a) => fmtAmount(share[a], a)).join(" · ")}</div>}
+                {out > 0 && <div className="border-t border-white/10 pt-2 text-right text-[14px] tabular-nums text-muted">{fmtUsd(out)} paid out · {fmtUsd(Math.abs(usd - out))} {out > usd ? "over" : "left"}</div>}
               </li>
             );
           })}
@@ -203,9 +203,9 @@ function SafeActivity({ t }: { t: Treasury }) {
   return (
     <section className="flex flex-col gap-6">
       <h2 className={H2}>In and out of the Safe</h2>
-      <p className="max-w-[720px] text-[17px] leading-relaxed text-muted">Withdrawals bring fees from the contracts to the Safe. Payments leave it. Deposits are money sent by anyone else, and don&rsquo;t count as revenue.</p>
+      <p className="max-w-[720px] text-[17px] leading-relaxed text-muted">Withdrawals bring fees from the contracts to the Safe. Payments leave it. Deposits are money sent by anyone else, and don&rsquo;t count as revenue. Activity before December 17, 2026 was testing and isn&rsquo;t listed here.</p>
       {off.length > 0 && <p className="text-[15px] text-[#ffd27a]">The Safe&rsquo;s balance differs from this list by {off.map((a) => fmtAmount(t.unexplained[a], a)).join(" and ")}. A movement is missing here.</p>}
-      <List items={rows} empty="Nothing has moved yet.">
+      <List items={rows} empty="Nothing has moved since December 17, 2026.">
         {(r, i) => {
           const date = fmtLong(r.m.ts);
           if (r.k === "w") return <Row key={i} m={r.m} sign="+" ethUsd={t.ethUsd} title="Withdrawal to the Safe" detail={date} />;
@@ -215,18 +215,31 @@ function SafeActivity({ t }: { t: Treasury }) {
           return <Row key={i} m={r.m} sign="−" ethUsd={t.ethUsd} title={<>Payment to <AddrLink a={r.m.to} /></>} detail={<>{date} · {label ? <span className="text-muted">{bucket && `${bucket.name}: `}{label.note}</span> : "Not labelled yet"}</>} />;
         }}
       </List>
+      {ASSETS.some((a) => t.opening[a] !== "0") && (
+        <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+          <div>
+            <div className="text-[17px]">Opening balance</div>
+            <div className="mt-1 text-[14px] text-faint">{fmtLong(LIST_START)}</div>
+          </div>
+          <div className="shrink-0 text-right tabular-nums">
+            <div className="text-[17px]">{fmtBalances(t.opening)}</div>
+            <div className="mt-1 text-[14px] text-faint">{fmtUsd(usdBalance(t.opening, t.ethUsd))}</div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
 
-function Sales({ t }: { t: Treasury }) {
+function Contracts({ t }: { t: Treasury }) {
+  const rows = [["Registrations and renewals", ASI_CONTRACTS.controller], ["Renewals of wrapped names", ASI_CONTRACTS.wrappedRegistrar], [".asi Safe", t.safe.address]] as const;
   return (
     <section className="flex flex-col gap-6">
-      <h2 className={H2}>Every paid registration</h2>
-      <p className="max-w-[720px] text-[17px] leading-relaxed text-muted">Reserved names given to trademark holders are free, so they don&rsquo;t appear here.</p>
-      <List items={t.sales} empty="No paid names yet.">
-        {(s, i) => <Row key={i} m={s} ethUsd={t.ethUsd} title={<Link href={`/name/?n=${encodeURIComponent(s.name)}`} className="hover:text-accent">{s.name}</Link>} detail={<>{fmtLong(s.ts)} · {s.kind === "register" ? "Registered" : "Renewed"}</>} />}
-      </List>
+      <h2 className={H2}>See it on Etherscan</h2>
+      <p className="max-w-[720px] text-[17px] leading-relaxed text-muted">Each registration, renewal and payment is public. Open a contract to see its transactions.</p>
+      <ul className="flex max-w-[720px] flex-col border-t border-white/10">
+        {rows.map(([k, a]) => <li key={k} className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-white/10 py-4 text-[17px]"><span>{k}</span><AddrLink a={a} /></li>)}
+      </ul>
     </section>
   );
 }
