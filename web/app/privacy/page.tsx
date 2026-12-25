@@ -30,7 +30,7 @@ export default function Page() {
       <p>To read the blockchain and connect your wallet, your browser (or the MCP server, for agent requests) talks to these services, which receive your IP address and the requests you make, under their own privacy policies:</p>
       <ul>
         <li><b>Cloudflare</b> hosts the website, the MCP server and our email routing, and may keep standard access logs.</li>
-        <li><b>Ethereum RPC providers</b> (such as Alchemy and PublicNode) answer blockchain reads and broadcast transactions.</li>
+        <li><b>Ethereum RPC providers</b> (such as Alchemy, Tenderly, dRPC, PublicNode and MEV Blocker) answer blockchain reads and broadcast transactions.</li>
         <li><b>Reown / WalletConnect</b> relays messages between this site and your wallet when you connect.</li>
         <li><b>Your wallet</b> (for example MetaMask, Trust Wallet or a Safe) and any marketplace you visit (such as OpenSea).</li>
         <li><b>IPFS gateways</b>, if you open the IPFS mirror or an IPFS website linked from a name.</li>

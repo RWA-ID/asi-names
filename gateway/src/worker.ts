@@ -3,6 +3,7 @@
 import { toUnicode } from "node:punycode";
 import { createAsiClient, normalizeAsiName } from "@asi-names/sdk";
 import { page } from "./pages.js";
+import { mainnetClient } from "./rpc.js";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -49,7 +50,7 @@ async function resolve(name: string, env: Env, ctx: ExecutionContext): Promise<R
   const old = hit ? ((await hit.json()) as { at: number; uri: string | null }) : null;
   if (old && Date.now() - old.at < FRESH_MS) return parseContent(old.uri);
   try {
-    const uri = await createAsiClient(env.RPC_URL ? { rpcUrl: env.RPC_URL } : {}).getContenthash(name);
+    const uri = await createAsiClient({ publicClient: mainnetClient(env.RPC_URL) }).getContenthash(name);
     if (cache) {
       const body = JSON.stringify({ at: Date.now(), uri });
       ctx.waitUntil(cache.put(key, new Response(body, { headers: { "Cache-Control": `max-age=${STALE_MS / 1000}` } })));

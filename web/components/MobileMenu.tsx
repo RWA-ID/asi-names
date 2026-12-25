@@ -120,6 +120,7 @@ export function MobileMenu({ onClose, wallet }: { onClose: () => void; wallet: {
         <Row big href="/register/" onClick={onClose}><span>Register a name</span><span className="text-accent">→</span></Row>
         <Row big href="/names/" onClick={onClose}><span>My names</span><span className="mono text-[12px] tracking-[.06em] text-faint">RENEW · MANAGE</span></Row>
         <Row big href="/developers/" onClick={onClose}><span>Developers</span><span className="mono text-[12px] tracking-[.06em] text-faint">SDK · MCP</span></Row>
+        <Row big href="/treasury/" onClick={onClose}><span>Treasury</span><span className="mono text-[12px] tracking-[.06em] text-faint">LIVE</span></Row>
       </nav>
 
       <div className="mono mt-8 text-[12px] tracking-[.08em] text-faint">LEARN</div>

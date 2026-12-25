@@ -1,10 +1,10 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { createPublicClient, http, type PublicClient } from "viem";
-import { mainnet } from "viem/chains";
 
 import { readLogs } from "./logIndex.js";
 import { logSources } from "./logSources.js";
+import { mainnetClient } from "./rpc.js";
 import { createServer, TOOLS, VERSION, type Env } from "./server.js";
+import { readTreasury, treasuryOrSnapshot } from "./treasury.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -20,7 +20,7 @@ function withCors(res: Response): Response {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
@@ -30,6 +30,21 @@ export default {
       const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       await server.connect(transport);
       return withCors(await transport.handleRequest(req));
+    }
+
+    // Data for asinames.xyz/treasury. Cached for 30 seconds, so visitors don't each read Ethereum.
+    if (url.pathname === "/treasury" && req.method === "GET") {
+      const key = new Request(`https://${url.host}/treasury`);
+      const hit = await caches.default.match(key);
+      if (hit) return hit;
+      try {
+        const res = withCors(Response.json(await treasuryOrSnapshot(mainnetClient(env.RPC_URL), env.LOG_INDEX), { headers: { "Cache-Control": "public, max-age=30" } }));
+        ctx.waitUntil(caches.default.put(key, res.clone()));
+        return res;
+      } catch (e) {
+        console.error("treasury", (e as Error).message);
+        return withCors(Response.json({ error: "Ethereum could not be read. Try again in a minute." }, { status: 502 }));
+      }
     }
 
     if (url.pathname === "/" || url.pathname === "") {
@@ -59,11 +74,15 @@ export default {
   },
 
   /** Every 5 minutes: top up the KV log indexes, so tools only ever read a short tail. */
-  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+  async scheduled(event: ScheduledController, env: Env): Promise<void> {
     if (!env.LOG_INDEX) return;
-    const client = createPublicClient({ chain: mainnet, transport: http(env.RPC_URL || "https://ethereum-rpc.publicnode.com") }) as PublicClient;
+    const client = mainnetClient(env.RPC_URL);
     const results = await Promise.allSettled(Object.values(logSources(client)).map((s) => readLogs(s, env.LOG_INDEX, { persist: true })));
     const failed = results.filter((r) => r.status === "rejected").length;
+    // Twice an hour is enough for the treasury: a request reads the few blocks since, and KV writes are metered.
+    if (new Date(event.scheduledTime).getUTCMinutes() % 30 === 0) {
+      await readTreasury(client, env.LOG_INDEX, { persist: true }).catch((e) => console.error("treasury", (e as Error).message));
+    }
     console.log(`log indexes: ${results.length - failed} ok, ${failed} failed`);
   },
 } satisfies ExportedHandler<Env>;

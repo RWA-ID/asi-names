@@ -60,8 +60,7 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
   it("lists the tools", async () => {
     const t = await mcp.listTools();
     expect(t.tools.map((x) => x.name).sort()).toEqual([
-      "check_name", "list_names", "prepare_register_complete", "prepare_registration", "prepare_renew",
-      "prepare_set_primary_name", "prepare_set_records", "prepare_wrap", "resolve", "reverse_lookup", "send_transaction", "verify_agent",
+      "check_name", "deploy_site", "list_human_names", "list_names", "pay_site", "prepare_register_complete", "prepare_registration", "prepare_renew", "prepare_set_primary_name", "prepare_set_records", "prepare_wrap", "resolve", "reverse_lookup", "send_transaction", "site_status", "verify_agent", "verify_human",
     ]);
   });
 

@@ -30,6 +30,7 @@ const MENU = [
   { href: "/names/", label: "My names" },
   { href: "/humans/", label: "Verified humans" },
   { href: "/#pricing", label: "Pricing" },
+  { href: "/treasury/", label: "Treasury" },
   { href: "/developers/", label: "Developers: SDK & MCP" },
   { href: "/#faq", label: "FAQ" },
 ];

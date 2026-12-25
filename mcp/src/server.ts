@@ -20,7 +20,6 @@ import {
   type Records,
 } from "@asi-names/sdk";
 import {
-  createPublicClient,
   decodeFunctionData,
   encodeFunctionData,
   formatEther,
@@ -32,17 +31,15 @@ import {
   parseTransaction,
   recoverTransactionAddress,
   zeroAddress,
-  http,
   type Address,
   type Hex,
-  type PublicClient,
   type TransactionSerialized,
 } from "viem";
-import { mainnet } from "viem/chains";
 import { z } from "zod";
 import { completeSteps, type Step } from "./complete.js";
 import { type KvLike, readLogs } from "./logIndex.js";
 import { logSources } from "./logSources.js";
+import { mainnetClient } from "./rpc.js";
 
 export const VERSION = "0.1.5";
 
@@ -216,7 +213,7 @@ function decodeDns(hex: Hex): string {
 }
 
 export function createServer(env: Env) {
-  const client = createPublicClient({ chain: mainnet, transport: http(env.RPC_URL || "https://ethereum-rpc.publicnode.com") }) as PublicClient;
+  const client = mainnetClient(env.RPC_URL);
   const asi: AsiClient = createAsiClient({ publicClient: client });
   const logs = logSources(client);
 
