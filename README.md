@@ -496,6 +496,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-20 | messagebox.live live: a free inbox for every `.asi` name at `<label>@asi.messagebox.live`; first claims `x402fi.asi` and `hector.asi` | [`RWA-ID/messagebox`](https://github.com/RWA-ID/messagebox) |
 | 2026-12-21 | asinames.xyz: Inbox tile and mail reader on name pages; MCP Worker instructions point agents at messagebox.live/mcp | `web/`, `mcp/` |
 | 2026-12-23 | Safe batch 17: `names.asi` contenthash → re-pinned site `bafybeifpotvl…ukilui` (names the operator, Only Buy Bitcoin LLC; inbox remote control) | [`deployments/safe-batch-17-…`](deployments/safe-batch-17-names-asi-contenthash.json) |
+| 2026-12-25 | Safe batch 18: `names.asi` contenthash → re-pinned site `bafybeibwgzk…lk64ipa` (treasury page) | [`deployments/safe-batch-18-…`](deployments/safe-batch-18-names-asi-contenthash.json) |
 
 Every Safe batch was simulated as the Safe against mainnet state before signing.
 

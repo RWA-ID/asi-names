@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "chainId": "1",
+  "createdAt": 1798178736920,
+  "meta": {
+    "name": ".asi batch 18: names.asi -> IPFS mirror (treasury page, 2026-12-25)",
+    "description": "PublicResolver.setContenthash(namehash(names.asi), ipfs://bafybeibwgzkexsfclaubrqchfc57demf5vtzpkolswamffzbwablk64ipa)",
+    "txBuilderVersion": "1.16.5",
+    "createdFromSafeAddress": "0x589198Af132Aa196866478677535EE2F343a945C",
+    "createdFromOwnerAddress": "",
+    "checksum": ""
+  },
+  "transactions": [
+    {
+      "to": "0xf8583956Da77F2f69162056DE9c029D264dC761E",
+      "value": "0",
+      "data": "0x304e6ade6977e8821e5630133fc46c610cd7563a3c6af85e8d40df3ad0d4cbd08db1567700000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000026e301017012203636544bc8a2582818c04728bbf19185ed6797a9cb9580c29721b002b57b88780000000000000000000000000000000000000000000000000000",
+      "contractMethod": null,
+      "contractInputsValues": null
+    }
+  ]
+}
