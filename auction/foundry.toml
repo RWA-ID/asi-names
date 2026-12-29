@@ -1,0 +1,21 @@
+# Same compiler settings as thirdweb's own repository (their foundry.toml).
+[profile.default]
+src = "script"
+test = "test"
+script = "script"
+libs = ["lib"]
+solc_version = "0.8.23"
+evm_version = "london"
+optimizer = true
+optimizer_runs = 20
+auto_detect_remappings = false
+allow_paths = ["../lib"]
+remappings = [
+  "tw/=lib/thirdweb/contracts/",
+  "@openzeppelin/contracts/=lib/thirdweb/lib/openzeppelin-contracts/contracts/",
+  "@openzeppelin/contracts-upgradeable/=lib/thirdweb/lib/openzeppelin-contracts-upgradeable/contracts/",
+  "@thirdweb-dev/dynamic-contracts/=lib/thirdweb/lib/dynamic-contracts/",
+  "lib/sstore2/=lib/thirdweb/lib/dynamic-contracts/lib/sstore2/",
+  "solady/=lib/thirdweb/lib/solady/",
+  "forge-std/=../lib/forge-std/src/",
+]

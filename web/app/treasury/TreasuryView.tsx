@@ -1,8 +1,11 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { ASI_CONTRACTS } from "@asi-names/sdk";
 import { shortAddr } from "@/lib/asi";
+import { usePrimaryName } from "@/lib/primaryName";
 import { SITE } from "@/lib/site";
+import { AUCTION, TERMS, fetchBoard, fmtEth, phaseOf, type Board } from "@/lib/auction";
 import {
   ASSETS, BUCKETS, LIST_START, PLAN, TEAM, fetchTreasury, fmtAmount, fmtBalances, fmtUsd, inPlan, labelOf, shareOf, sumByAsset, usdBalance, usdOf, usdTotal,
   type BucketId, type Move, type Sale, type Treasury,
@@ -45,6 +48,7 @@ export function TreasuryView() {
         {t && <Stats t={t} />}
       </header>
       <Plan t={t} />
+      {t && <Auction t={t} />}
       {t && <><SafeActivity t={t} /><Contracts t={t} /></>}
       <Notes />
     </div>
@@ -80,6 +84,74 @@ function Stats({ t }: { t: Treasury }) {
       </dl>
       <p className="mt-3 text-[14px] text-faint">Fees and names are counted from December 17, 2026. Dollar values use today&rsquo;s ETH price, {fmtUsd(t.ethUsd)}.</p>
     </div>
+  );
+}
+
+function Buyer({ a }: { a: string }) {
+  const name = usePrimaryName(a);
+  return name ? <a href={`${ETHERSCAN}/address/${a}`} {...ext} title={a} className="break-all underline underline-offset-4 hover:text-accent">{name}</a> : <AddrLink a={a} />;
+}
+
+const fromAuction = (m: { from: string }) => !!AUCTION && m.from.toLowerCase() === AUCTION.toLowerCase();
+
+/** Money from the name auction. Payouts reach the Safe straight from the auction contract, so the feed lists them as deposits. */
+function Auction({ t }: { t: Treasury }) {
+  const [board, setBoard] = useState<Board | null>(null);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    if (!AUCTION) return;
+    let live = true;
+    fetchBoard(AUCTION).then((b) => { if (live) { setBoard(b); setErr(false); } }).catch(() => { if (live) setErr(true); });
+    return () => { live = false; };
+  }, [t.updatedAt]);
+  const now = board?.chainTime ?? t.updatedAt;
+  const lots = Object.values(board?.lots ?? {}).filter((l) => l.bidder && !l.cancelled);
+  const sold = lots.filter((l) => ["won", "delivered"].includes(phaseOf(l, now))).sort((a, b) => (b.bid > a.bid ? 1 : -1));
+  const open = lots.length - sold.length;
+  const bids = lots.reduce((n, l) => n + l.bid, 0n);
+  const received = sumByAsset(t.deposits.filter((d) => fromAuction(d) && d.ts >= TERMS.start));
+  const spent = sumByAsset(t.payments.filter((p) => labelOf(p)?.bucket === "auction"));
+  const dates = "January 22 to 24, 2027";
+  const items: [string, string, string][] = [
+    [open ? "Highest bids now" : "Winning bids", fmtEth(bids), open ? `${lots.length} of 10 names have a bid` : `${sold.length} of 10 names sold`],
+    ["Reached the Safe", fmtBalances(received), fmtUsd(usdBalance(received, t.ethUsd))],
+    ["Spent so far", fmtBalances(spent), fmtUsd(usdBalance(spent, t.ethUsd))],
+  ];
+  return (
+    <section className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4">
+        <h2 className={H2}>Name auction</h2>
+        <p className="max-w-[720px] text-[17px] leading-relaxed text-muted">
+          {now < TERMS.start ? <>Ten .asi names go to <Link href="/auction/" className="underline underline-offset-4 hover:text-white">auction</Link> on {dates}. </> : <>Ten .asi names were put up for <Link href="/auction/" className="underline underline-offset-4 hover:text-white">auction</Link> on {dates}. </>}
+          The money is kept apart from the {PLAN.year} split. It pays for our first hackathon, infrastructure, security and community rewards.
+        </p>
+      </div>
+      {err && !board && <p className="text-[15px] text-[#ffd27a]">The auction contract can&rsquo;t be read right now, so bids aren&rsquo;t shown.</p>}
+      {now >= TERMS.start && (
+        <dl className="grid grid-cols-1 gap-3 min-[720px]:grid-cols-3">
+          {items.filter((_, i) => i > 0 || board).map(([k, v, sub]) => (
+            <div key={k} className="glass flex flex-col gap-2 p-5">
+              <dt className="text-[15px] text-muted">{k}</dt>
+              <dd className="m-0 text-[clamp(28px,3vw,40px)] leading-none tracking-[-0.04em]">{v}</dd>
+              <dd className="m-0 text-[14px] text-faint">{sub}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {sold.length > 0 && (
+        <div className="flex max-w-[720px] flex-col gap-3">
+          <ul className="flex flex-col border-t border-white/10">
+            {sold.map((l) => (
+              <li key={l.label} className="flex justify-between gap-4 border-b border-white/10 py-4 text-[17px]">
+                <span className="min-w-0">{l.label}.asi <span className="text-[14px] text-faint">to <Buyer a={l.bidder!} /></span></span>
+                <span className="shrink-0 tabular-nums">{fmtEth(l.bid)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[14px] text-faint">Each winning bid reaches the Safe when its payout is collected, less thirdweb&rsquo;s 0.5% fee.</p>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -203,16 +275,16 @@ function SafeActivity({ t }: { t: Treasury }) {
   return (
     <section className="flex flex-col gap-6">
       <h2 className={H2}>In and out of the Safe</h2>
-      <p className="max-w-[720px] text-[17px] leading-relaxed text-muted">Withdrawals bring fees from the contracts to the Safe. Payments leave it. Deposits are money sent by anyone else, and don&rsquo;t count as revenue. Activity before December 17, 2026 was testing and isn&rsquo;t listed here.</p>
+      <p className="max-w-[720px] text-[17px] leading-relaxed text-muted">Withdrawals bring fees from the contracts to the Safe. Payments leave it. Auction proceeds come from the auction contract. Deposits are money sent by anyone else, and don&rsquo;t count as revenue. Activity before December 17, 2026 was testing and isn&rsquo;t listed here.</p>
       {off.length > 0 && <p className="text-[15px] text-[#ffd27a]">The Safe&rsquo;s balance differs from this list by {off.map((a) => fmtAmount(t.unexplained[a], a)).join(" and ")}. A movement is missing here.</p>}
       <List items={rows} empty="Nothing has moved since December 17, 2026.">
         {(r, i) => {
           const date = fmtLong(r.m.ts);
           if (r.k === "w") return <Row key={i} m={r.m} sign="+" ethUsd={t.ethUsd} title="Withdrawal to the Safe" detail={date} />;
-          if (r.k === "d") return <Row key={i} m={r.m} sign="+" ethUsd={t.ethUsd} title={<>Deposit from <AddrLink a={r.m.from} /></>} detail={date} />;
+          if (r.k === "d") return <Row key={i} m={r.m} sign="+" ethUsd={t.ethUsd} title={fromAuction(r.m) ? (r.m.ts < TERMS.start ? "Auction test payout" : "Auction proceeds") : <>Deposit from <AddrLink a={r.m.from} /></>} detail={date} />;
           const label = labelOf(r.m);
-          const bucket = BUCKETS.find((b) => b.id === label?.bucket);
-          return <Row key={i} m={r.m} sign="−" ethUsd={t.ethUsd} title={<>Payment to <AddrLink a={r.m.to} /></>} detail={<>{date} · {label ? <span className="text-muted">{bucket && `${bucket.name}: `}{label.note}</span> : "Not labelled yet"}</>} />;
+          const bucket = label?.bucket === "auction" ? "Auction money" : BUCKETS.find((b) => b.id === label?.bucket)?.name;
+          return <Row key={i} m={r.m} sign="−" ethUsd={t.ethUsd} title={<>Payment to <AddrLink a={r.m.to} /></>} detail={<>{date} · {label ? <span className="text-muted">{bucket && `${bucket}: `}{label.note}</span> : "Not labelled yet"}</>} />;
         }}
       </List>
       {ASSETS.some((a) => t.opening[a] !== "0") && (

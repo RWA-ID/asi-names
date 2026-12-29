@@ -71,3 +71,31 @@ button:disabled { cursor: not-allowed; }
 .prose-legal li { margin: .25rem 0; }
 .prose-legal a { color: #ff6a3d; text-decoration: underline; text-underline-offset: 3px; }
 .prose-legal code { font-family: var(--font-mono); font-size: .85em; color: #c9d0ff; }
+
+/* Auction: one-shot success animations (components/Success.tsx) */
+.celebrate { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: 6px; pointer-events: none; animation: celebrate-glow 1.6s ease-out both; }
+.celebrate-collect { animation-duration: 2.4s; }
+@keyframes celebrate-glow {
+  0% { box-shadow: inset 0 0 0 0 rgba(157,255,200,0); }
+  18% { box-shadow: inset 0 0 0 2px #9dffc8, inset 0 0 48px rgba(157,255,200,.4); }
+  100% { box-shadow: inset 0 0 0 2px rgba(157,255,200,0), inset 0 0 48px rgba(157,255,200,0); }
+}
+.celebrate-shine { position: absolute; inset: 0; background: linear-gradient(110deg, transparent 38%, rgba(255,255,255,.4) 50%, transparent 62%); transform: translateX(-100%); animation: celebrate-shine 1s .15s ease-in-out both; }
+@keyframes celebrate-shine { to { transform: translateX(100%); } }
+/* Starts at the middle of the name's artwork: 112px wide at the left on phones, full width above. */
+.celebrate-burst { position: absolute; left: 72px; top: 72px; }
+@media (min-width: 620px) { .celebrate-burst { left: 50%; top: 0; margin-top: 50%; } }
+.celebrate-burst i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; opacity: 0; animation: celebrate-spark 1.3s calc(.2s + var(--d)) cubic-bezier(.15,.7,.3,1) both; }
+@keyframes celebrate-spark {
+  0% { opacity: 0; transform: translate(0, 0) scale(.4); }
+  15% { opacity: 1; }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1); }
+}
+.tick * { stroke-dasharray: 1; animation: tick-draw .45s ease-out both; }
+.tick path { animation-delay: .35s; animation-duration: .3s; }
+@keyframes tick-draw { from { stroke-dashoffset: 1; opacity: 0; } 10% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .celebrate { display: none; }
+  .tick * { animation: none; }
+}

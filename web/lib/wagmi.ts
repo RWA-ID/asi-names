@@ -7,7 +7,8 @@ import { safe } from "wagmi/connectors";
 /** Browser RPC: an optional public Alchemy key (domain-allowlisted), always backed by publicnode. */
 const ALCHEMY_KEY = process.env.NEXT_PUBLIC_ALCHEMY_KEY;
 export const PUBLIC_RPC = "https://ethereum-rpc.publicnode.com";
-export const RPC_URL = ALCHEMY_KEY ? `https://eth-mainnet.g.alchemy.com/v2/${ALCHEMY_KEY}` : PUBLIC_RPC;
+/** NEXT_PUBLIC_RPC_URL: a local mainnet fork, for testing only. */
+export const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ? process.env.NEXT_PUBLIC_RPC_URL : ALCHEMY_KEY ? `https://eth-mainnet.g.alchemy.com/v2/${ALCHEMY_KEY}` : PUBLIC_RPC;
 
 /** Canonical Reown project (one project across every dapp). */
 export const projectId = process.env.NEXT_PUBLIC_REOWN_PROJECT_ID ?? "43bdd1b8c477ac4d4a4264a14a8472f8";

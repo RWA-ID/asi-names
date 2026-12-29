@@ -289,13 +289,15 @@ ERC-721 collection have no `tokenURI` and stay blank.
 
 ## Reserved names
 
-The Safe holds 27 names until 2028-01-27. All of them are wrapped and use the PublicResolver.
+The Safe holds 34 names until 2028-01-27. All of them are wrapped and use the PublicResolver.
 
 - **Project names:** `names` (the IPFS mirror of the website), `asinames`, `asidomains`.
 - **Look-alikes of other naming systems and infrastructure,** so that nobody can create
   `vitalik.eth.asi`-style impersonations: `eth`, `base`, `com`, `net`, `org`, `io`, `xyz`, `dev`,
-  `ai`, `app`, `sol`, `btc`, `ens`, `box`, `www`, `mcp`, `api`, `rpc`, `wallet`, `pay`, `safe`,
-  `admin`, `support`, `official`.
+  `app`, `sol`, `btc`, `ens`, `box`, `www`, `mcp`, `api`, `rpc`, `safe`, `admin`, `support`,
+  `official`.
+- **Common words,** for sale at the [January 2027 auction](https://asinames.xyz/auction/): `ai`,
+  `agent`, `wallet`, `crypto`, `nft`, `pay`, `id`, `bot`, `defi`, `rwa`.
 
 ---
 

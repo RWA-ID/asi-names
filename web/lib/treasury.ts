@@ -26,9 +26,10 @@ export const TEAM: { role: string; share: number }[] = [{ role: "Founder", share
 /**
  * What each payment out of the Safe was for. The chain records the amount and the recipient, not
  * the reason, so add a line here for every payment. One without a line shows as "Not labelled yet".
+ * Bucket "auction": paid with auction money, which is kept apart from the yearly split.
  * Key: transaction hash, or "hash:recipient" when one transaction pays several people. Lowercase.
  */
-export const LABELS: Record<string, { bucket?: BucketId; note: string }> = {};
+export const LABELS: Record<string, { bucket?: BucketId | "auction"; note: string }> = {};
 
 export type Asset = "ETH" | "USDC" | "USDT";
 export const ASSETS: Asset[] = ["ETH", "USDC", "USDT"];

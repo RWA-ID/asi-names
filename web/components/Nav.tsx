@@ -5,29 +5,13 @@ import { createPortal } from "react-dom";
 import { useAppKit, useAppKitAccount } from "@reown/appkit/react";
 import { Ring } from "./Logo";
 import { MobileMenu } from "./MobileMenu";
-import { asi, publicClient, shortAddr } from "@/lib/asi";
-
-/** The wallet's .asi primary name if set, else its ENS primary name (both verified forward + reverse). */
-function usePrimaryName(address?: string) {
-  const [name, setName] = useState<string | null>(null);
-  useEffect(() => {
-    setName(null);
-    if (!address?.startsWith("0x")) return;
-    const addr = address as `0x${string}`;
-    let live = true;
-    (async () => {
-      const asiName = await asi.getName(addr).catch(() => null);
-      const n = asiName ?? (await publicClient.getEnsName({ address: addr }).catch(() => null));
-      if (live) setName(n);
-    })();
-    return () => { live = false; };
-  }, [address]);
-  return name;
-}
+import { shortAddr } from "@/lib/asi";
+import { usePrimaryName } from "@/lib/primaryName";
 
 const MENU = [
   { href: "/register/", label: "Register a name" },
   { href: "/names/", label: "My names" },
+  { href: "/auction/", label: "Auction" },
   { href: "/humans/", label: "Verified humans" },
   { href: "/#pricing", label: "Pricing" },
   { href: "/treasury/", label: "Treasury" },

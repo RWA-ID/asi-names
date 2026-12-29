@@ -21,6 +21,7 @@ export function Footer() {
           <ul className="space-y-2 text-[15px]">
             <li><Link href="/register/" className="hover:text-accent">Register</Link></li>
             <li><Link href="/names/" className="hover:text-accent">My names</Link></li>
+            <li><Link href="/auction/" className="hover:text-accent">Auction</Link></li>
             <li><Link href="/#pricing" className="hover:text-accent">Pricing</Link></li>
             <li><Link href="/#faq" className="hover:text-accent">FAQ</Link></li>
             <li><Link href="/treasury/" className="hover:text-accent">Treasury</Link></li>

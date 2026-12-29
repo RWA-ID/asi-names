@@ -111,7 +111,7 @@ export function MobileMenu({ onClose, wallet }: { onClose: () => void; wallet: {
         </div>
       </div>
 
-      <button type="button" onClick={() => { wallet.open(); }} className="btn-ghost mono mt-2 flex h-[56px] items-center justify-center gap-[10px] px-5 text-[14px] tracking-[.06em]">
+      <button type="button" onClick={() => { wallet.open(); }} className="btn-ghost mono mt-2 flex h-[56px] shrink-0 items-center justify-center gap-[10px] px-5 text-[14px] tracking-[.06em]">
         {wallet.connected && <span aria-hidden className="h-[7px] w-[7px] rounded-full bg-[#9dffc8]" />}
         <span className="truncate">{wallet.label}</span>
       </button>
@@ -119,6 +119,7 @@ export function MobileMenu({ onClose, wallet }: { onClose: () => void; wallet: {
       <nav className="mt-4 flex flex-col">
         <Row big href="/register/" onClick={onClose}><span>Register a name</span><span className="text-accent">→</span></Row>
         <Row big href="/names/" onClick={onClose}><span>My names</span><span className="mono text-[12px] tracking-[.06em] text-faint">RENEW · MANAGE</span></Row>
+        <Row big href="/auction/" onClick={onClose}><span>Auction</span><span className="mono text-[12px] tracking-[.06em] text-faint">JAN 22-24</span></Row>
         <Row big href="/developers/" onClick={onClose}><span>Developers</span><span className="mono text-[12px] tracking-[.06em] text-faint">SDK · MCP</span></Row>
         <Row big href="/treasury/" onClick={onClose}><span>Treasury</span><span className="mono text-[12px] tracking-[.06em] text-faint">LIVE</span></Row>
       </nav>

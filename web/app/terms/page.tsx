@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Terms & Conditions", description: "T
 
 export default function Page() {
   return (
-    <Legal title="Terms & Conditions">
+    <Legal title="Terms & Conditions" updated="28 December 2026">
       <p>These terms govern your use of asinames.xyz, its IPFS mirror, the MCP server at mcp.asinames.xyz and the <code>@asi-names</code> software packages (the &ldquo;Service&rdquo;), provided by {SITE.company}, which operates ASI Names (&ldquo;we&rdquo;). By using the Service you agree to these terms and to the <Link href="/privacy/">Privacy Policy</Link> and <Link href="/disclaimer/">Disclaimer</Link>. If you do not agree, do not use the Service.</p>
 
       <h2>1. What the Service is</h2>
@@ -30,8 +30,17 @@ export default function Page() {
         <li>The operators may change prices for future registrations and renewals. Changes never affect time you have already paid for.</li>
       </ul>
 
-      <h2>5. Reserved names and the trademark sunrise</h2>
-      <p>Until {SITE.sunriseEnd}, certain names matching well-known brands are reserved for the holders of the matching internet domains, who may claim them with a DNSSEC proof or through a manual review by the operators. The operators also hold certain names that could be confused with other naming systems or infrastructure (for example names like &ldquo;eth&rdquo;, &ldquo;com&rdquo;, &ldquo;wallet&rdquo; or &ldquo;www&rdquo;) to protect users from impersonation. Reservation does not imply any affiliation with or endorsement by the brand.</p>
+      <h2>5. Reserved names, the trademark sunrise and auctions</h2>
+      <p>Until {SITE.sunriseEnd}, certain names matching well-known brands are reserved for the holders of the matching internet domains, who may claim them with a DNSSEC proof or through a manual review by the operators. Reservation does not imply any affiliation with or endorsement by the brand.</p>
+      <p>The operators also hold other names. Some could be confused with other naming systems or internet infrastructure (for example &ldquo;eth&rdquo;, &ldquo;com&rdquo; or &ldquo;www&rdquo;) and are held to protect users from impersonation. Others are common words (for example &ldquo;agent&rdquo;, &ldquo;wallet&rdquo; or &ldquo;pay&rdquo;). The operators may keep, use, assign or sell the names they hold, including at a public auction.</p>
+      <p>If you bid in an auction we run:</p>
+      <ul>
+        <li>your bid is binding and cannot be withdrawn. The auction contract returns it only if someone outbids you;</li>
+        <li>the highest bid when the auction closes wins, and the sale is final. A late bid can extend the closing time, as described on the <Link href="/auction/">auction page</Link>;</li>
+        <li>you must use a wallet that can receive the name, and you pay gas for each transaction;</li>
+        <li>you receive the name for the period shown on the auction page, and renew it afterwards at the normal price. You do not receive a trademark, a share in the project or a right to its revenue; and</li>
+        <li>owning a name made of a common word does not make you an official or endorsed provider of anything. Section 6 applies to how you use it.</li>
+      </ul>
 
       <h2>6. Acceptable use</h2>
       <p>You agree not to use a .asi name or the Service to:</p>

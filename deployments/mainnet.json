@@ -135,6 +135,18 @@
       "executed": "2026-12-25",
       "tx": "0xe0de45c14bb25db65c6a46fa065b776705d7747c005b4efe696c747887e14cee",
       "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-20-reserve-wrap-auction-names.json",
+      "what": "reserve + assign + wrap crypto, rwa, bot, id, defi to the Safe",
+      "executed": "2026-12-28",
+      "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-21-auction-setup.json",
+      "what": "auction: only the Safe lists, only .asi names, upgrade role renounced; auctiontest.asi listed",
+      "executed": "2026-12-28",
+      "verified": true
     }
   ],
   "mcp": {
@@ -161,5 +173,13 @@
     "names": "https://<name>.asi.limo",
     "worker": "asi-limo-gateway",
     "email": "contact@asi.limo (Cloudflare Email Routing)"
+  },
+  "auction": {
+    "what": "thirdweb MarketplaceV3 (English auctions only), commit 0da770f, admin = Safe",
+    "deployedAt": "2026-12-28",
+    "proxy": "0x1e3d10AA19Adc7e596d3a7B13e8624Af6618F14d",
+    "implementation": "0x685Bac8dfc329047282942C7Af707d904E2C62Bb",
+    "englishAuctionsLogic": "0xA3625A8829c46a678560E7884bD885F55d05Eb33",
+    "tx": "0xa7202219f46f820db6c02ff15dd6028dd3d65bf729fa79fcb56a41ee0fc0884e"
   }
 }
