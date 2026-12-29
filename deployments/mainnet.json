@@ -147,6 +147,13 @@
       "what": "auction: only the Safe lists, only .asi names, upgrade role renounced; auctiontest.asi listed",
       "executed": "2026-12-28",
       "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-23-names-asi-contenthash.json",
+      "what": "names.asi contenthash -> ipfs://bafybeiddituopg2zkwjng6hgtu3htb5renmphngfpm2r3f27z5274iy6pi",
+      "executed": "2026-12-28",
+      "tx": "0xa82d8829287c550fb76a47859f9516505bd390f9babe79ad198a2b43f201d291",
+      "verified": true
     }
   ],
   "mcp": {
@@ -165,7 +172,7 @@
     "url": "https://asinames.xyz",
     "www": "https://www.asinames.xyz",
     "worker": "asinames-web (https://asinames-web.dmpay.workers.dev)",
-    "ipfsCid": "bafybeib44fxslmlcr5lebeabaml73g22xoa2rs3n3vxosh2pwdnmhgq5hu",
+    "ipfsCid": "bafybeiddituopg2zkwjng6hgtu3htb5renmphngfpm2r3f27z5274iy6pi",
     "mirror": "names.asi (contenthash via Safe batch 19), https://names.asi.limo"
   },
   "gateway": {
