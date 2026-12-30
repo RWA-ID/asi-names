@@ -9,6 +9,7 @@ import { ASI_TOKENS, labelLength, type PaymentToken, type Records } from "@asi-n
 import { asi, C, parseInput, publicClient, shortAddr } from "@/lib/asi";
 import { useSteps } from "@/lib/tx";
 import { Steps } from "@/components/Steps";
+import { WrapProgress } from "@/components/WrapProgress";
 import { NameCard } from "@/components/NameCard";
 import { useNameStatus } from "@/components/SearchPanel";
 import { CalloutNode, Chevron, CtaButton, Kicker, NeonTrails, Seg, StatusDot, TRAIL } from "@/components/Polish";
@@ -53,6 +54,7 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
   const [pending, setPending] = useState<Pending | null>(null);
   const [left, setLeft] = useState(0);
   const [wrapped, setWrapped] = useState(false);
+  const [wrapRun, setWrapRun] = useState(false); // `steps` holds the wrap, not the register
   const { run, steps, busy, reset } = useSteps();
 
   const owner: Address | null = ownerInput ? (isAddress(ownerInput) ? getAddress(ownerInput) : null) : address ?? null;
@@ -153,7 +155,7 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
       const ok = await run(txs);
       if (!ok) return;
       save(key(name, address), null);
-      setWrapped(false);
+      setWrapped(false); setWrapRun(false);
       // Only the owner can wrap; a name bought for someone else is theirs to wrap.
       setPhase(getAddress(pending.owner) === getAddress(address) ? "wrap" : "done");
     } catch (e) { setError((e as Error).message.split("\n")[0]!); }
@@ -161,7 +163,7 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
 
   const wrap = useCallback(async () => {
     if (!name || !address) return;
-    setError(null); reset();
+    setError(null); reset(); setWrapRun(true);
     try {
       if (await run(await asi.prepareWrap(name, address))) { setWrapped(true); setPhase("done"); }
     } catch (e) { setError((e as Error).message.split("\n")[0]!); }
@@ -281,10 +283,10 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
                 <div className="flex flex-col gap-6 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between">
                   <div className="flex flex-col gap-3">
                     <span className="text-[clamp(36px,4vw,56px)] leading-none tracking-[-0.04em]"><span className="break-all text-accent">{name}</span> is&nbsp;yours.</span>
-                    <span className="max-w-[520px] text-[17px] leading-[1.5] text-muted">Last step: wrap it so its card shows on OpenSea and in wallets. It&rsquo;s two quick transactions, gas only.</span>
+                    <span className="max-w-[520px] text-[17px] leading-[1.5] text-muted">Last step: wrap it so its card shows on OpenSea and in wallets. It takes two transactions, and you pay only gas.</span>
                     <button type="button" disabled={busy} onClick={() => { setError(null); reset(); setPhase("done"); }} className="self-start text-[15px] text-muted underline hover:text-white disabled:opacity-50">Skip, I&rsquo;ll do it later</button>
                   </div>
-                  {!connected ? <CtaButton tall onClick={() => open()}>Connect wallet</CtaButton> : <CtaButton tall onClick={wrap} disabled={busy}>Add its card</CtaButton>}
+                  {!connected ? <CtaButton tall onClick={() => open()}>Connect wallet</CtaButton> : <CtaButton tall onClick={wrap} disabled={busy}>{busy ? "Adding its card…" : steps.some((s) => wrapRun && s.status === "failed") ? "Try again" : "Add its card"}</CtaButton>}
                 </div>
               )}
 
@@ -298,7 +300,7 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
                 </div>
               )}
 
-              <Steps steps={steps} />
+              {phase === "wrap" || (phase === "done" && wrapped) ? <WrapProgress steps={wrapRun ? steps : []} compact={sheet} /> : <Steps steps={steps} />}
               {error && <div className="rounded-[6px] border border-[#ff9a8a]/40 bg-[#ff9a8a]/10 p-4 text-[15px] text-[#ffd0c8]">{error}</div>}
             </div>
           )}

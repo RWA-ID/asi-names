@@ -9,6 +9,8 @@ import { namehash, type HumanProof, type PaymentToken, type Records } from "@asi
 import { asi, C, resolverStep, shortAddr } from "@/lib/asi";
 import { useSteps } from "@/lib/tx";
 import { Steps } from "@/components/Steps";
+import { WrapProgress } from "@/components/WrapProgress";
+import { Tick } from "@/components/Success";
 import { NameCard } from "@/components/NameCard";
 import { OpenSeaLogo } from "@/components/Logo";
 import { normalizeAsiName } from "@asi-names/sdk";
@@ -45,6 +47,7 @@ export function NameView() {
   const [msg, setMsg] = useState<string | null>(null);
   const [human, setHuman] = useState<HumanProof | null>(null);
   const [humanTick, setHumanTick] = useState(0);
+  const [wrapRun, setWrapRun] = useState(false); // `steps` holds a wrap: shown as circles, not a list
   const { run, steps, busy, reset } = useSteps();
 
   const load = useCallback(async () => {
@@ -102,9 +105,14 @@ export function NameView() {
   const dot = name.lastIndexOf(".asi");
   const sld = name.split(".").length === 2;
 
-  const doRun = async (build: () => Promise<Parameters<typeof run>[0]>, done: string) => {
-    setMsg(null); reset();
-    try { if (await run(await build())) { setMsg(done); await load(); } } catch (e) { setMsg((e as Error).message.split("\n")[0]!); }
+  /** Resolves true once every transaction is mined. */
+  const doRun = async (build: () => Promise<Parameters<typeof run>[0]>, done: string, wrap = false): Promise<boolean> => {
+    setMsg(null); reset(); setWrapRun(wrap);
+    try {
+      if (!(await run(await build()))) return false;
+      setMsg(done); await load();
+      return true;
+    } catch (e) { setMsg((e as Error).message.split("\n")[0]!); return false; }
   };
   const makePrimary = () => doRun(async () => {
     const txs = [];
@@ -140,7 +148,7 @@ export function NameView() {
         {info && !info.wrapped && info.owner && !info.reserved && sld && (
           <div className="glass max-w-[400px] p-5 text-[15px] leading-relaxed text-muted">
             This name is <b className="text-white">unwrapped</b>, so wallets and OpenSea can&rsquo;t show its card.
-            {mine ? <CtaButton className="mt-4 !w-full" onClick={() => doRun(() => asi.prepareWrap(name, address!), `${name} is wrapped. Its card now shows on OpenSea.`)} disabled={busy}>Wrap to show your card</CtaButton>
+            {mine ? <CtaButton className="mt-4 !w-full" onClick={() => doRun(() => asi.prepareWrap(name, address!), `${name} is wrapped. Its card now shows on OpenSea.`, true)} disabled={busy}>{busy && wrapRun ? "Adding its card…" : "Wrap to show your card"}</CtaButton>
               : <span> Its owner can wrap it here.</span>}
           </div>
         )}
@@ -212,14 +220,14 @@ export function NameView() {
               return [...(rs ? [rs] : []), asi.prepareSetRecords(name, r)];
             }, "Records updated.")} />}
             {tab === "inbox" && hasInbox && <InboxPanel name={name} owner={info.owner} ready={inboxReady} onReady={() => setInboxReady(true)} />}
-            <Steps steps={steps} />
+            {wrapRun ? <WrapProgress steps={steps} /> : <Steps steps={steps} />}
             {msg && <div className="glass p-4">{msg}</div>}
             {mine && info.owner && (
               <HumanPanel name={name} owner={info.owner} wrapped={info.wrapped} network={selfNet} human={human} busy={busy}
                 run={(build, done) => doRun(build, done)} recheck={() => { setHuman(null); setHumanTick((t) => t + 1); }} />
             )}
             {mine && address && info.wrapped && (
-              <SubnamePanel name={name} me={address} busy={busy} run={(build, done) => doRun(build, done)} />
+              <SubnamePanel name={name} me={address} busy={busy} run={async (build, done) => { await doRun(build, done); }} />
             )}
             {mine && !info.wrapped && (
               <div className="glass p-6 text-[16px] leading-relaxed text-muted min-[720px]:p-[30px]">
@@ -303,43 +311,55 @@ function RenewForm({ name, busy, onSubmit }: { name: string; payer: Address; bus
   );
 }
 
-function RecordsForm({ name, info, busy, onSubmit }: { name: string; info: Info; busy: boolean; onSubmit: (r: Records) => void }) {
+function RecordsForm({ name, info, busy, onSubmit }: { name: string; info: Info; busy: boolean; onSubmit: (r: Records) => Promise<boolean> }) {
   const [all, setAll] = useState(info.addrs[1] ?? "");
   const [chains, setChains] = useState<Record<number, string>>({});
   const [texts, setTexts] = useState<Record<string, string>>(Object.fromEntries(TEXTS.map(([k]) => [k, info.texts[k] ?? ""])));
   const [site, setSite] = useState(info.site ?? "");
   const [err, setErr] = useState<string | null>(null);
-  const submit = () => {
+  // What is onchain: read once, then kept here, because a read right after a save can still return the old values.
+  const [base, setBase] = useState({ all, texts, site });
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const edited = <T,>(set: (v: T) => void) => (v: T) => { set(v); setErr(null); setState("idle"); };
+  const editAll = edited(setAll), editChains = edited(setChains), editTexts = edited(setTexts), editSite = edited(setSite);
+  const submit = async () => {
     setErr(null);
     const r: Records = {};
-    if (all && all !== info.addrs[1]) { if (!isAddress(all)) return setErr("Default address is not valid."); r.address = getAddress(all); }
+    if (all && all !== base.all) { if (!isAddress(all)) return setErr("Default address is not valid."); r.address = getAddress(all); }
     const ca: Record<number, Address> = {};
     for (const [id, v] of Object.entries(chains)) if (v) { if (!isAddress(v)) return setErr(`Address for chain ${id} is not valid.`); ca[Number(id)] = getAddress(v); }
     if (Object.keys(ca).length) r.chainAddresses = ca;
-    const changed = Object.fromEntries(Object.entries(texts).filter(([k, v]) => v !== (info.texts[k] ?? "")));
+    const changed = Object.fromEntries(Object.entries(texts).filter(([k, v]) => v !== base.texts[k]));
     if (Object.keys(changed).length) r.texts = changed;
-    if (site && site !== info.site) r.contenthash = site;
+    if (site && site !== base.site) r.contenthash = site;
     if (!Object.keys(r).length) return setErr("Nothing changed.");
-    onSubmit(r);
+    setState("saving");
+    const ok = await onSubmit(r);
+    if (ok) { setBase({ all, texts, site }); setChains({}); }
+    setState(ok ? "saved" : "idle");
   };
   return (
-    <div className="glass space-y-4 p-6 min-[720px]:p-[30px]">
+    <div className="glass p-6 min-[720px]:p-[30px]"><fieldset disabled={busy || state === "saving"} className="m-0 min-w-0 space-y-4 border-0 p-0">
       <label className="block"><span className="text-[14px] text-muted">Address on every EVM chain</span>
-        <input value={all} onChange={(e) => setAll(e.target.value)} className="field mono mt-1 w-full px-3 py-2 text-[14px]" placeholder="0x…" /></label>
+        <input value={all} onChange={(e) => editAll(e.target.value)} className="field mono mt-1 w-full px-3 py-2 text-[14px]" placeholder="0x…" /></label>
       <details><summary className="mono cursor-pointer text-[12px] text-faint">PER-CHAIN OVERRIDES</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">{CHAINS.slice(1).map(([id, label]) => (
           <label key={id} className="block"><span className="text-[13px] text-muted">{label}</span>
-            <input value={chains[id] ?? ""} onChange={(e) => setChains({ ...chains, [id]: e.target.value })} className="field mono mt-1 w-full px-3 py-2 text-[13px]" placeholder={shortAddr(info.addrs[id] ?? "") || "0x…"} /></label>))}
+            <input value={chains[id] ?? ""} onChange={(e) => editChains({ ...chains, [id]: e.target.value })} className="field mono mt-1 w-full px-3 py-2 text-[13px]" placeholder={shortAddr(info.addrs[id] ?? "") || "0x…"} /></label>))}
         </div></details>
       <div className="grid gap-3 sm:grid-cols-2">{TEXTS.map(([k, label]) => (
         <label key={k} className="block"><span className="text-[13px] text-muted">{label}</span>
-          <input value={texts[k] ?? ""} onChange={(e) => setTexts({ ...texts, [k]: e.target.value })} className="field mt-1 w-full px-3 py-2 text-[15px]" /></label>))}
+          <input value={texts[k] ?? ""} onChange={(e) => editTexts({ ...texts, [k]: e.target.value })} className="field mt-1 w-full px-3 py-2 text-[15px]" /></label>))}
       </div>
       <label className="block"><span className="text-[13px] text-muted">IPFS website (ipfs://…)</span>
-        <input value={site} onChange={(e) => setSite(e.target.value)} aria-describedby="site-hint" placeholder="ipfs://bafy…" className="field mono mt-1 w-full px-3 py-2 text-[14px]" /></label>
+        <input value={site} onChange={(e) => editSite(e.target.value)} aria-describedby="site-hint" placeholder="ipfs://bafy…" className="field mono mt-1 w-full px-3 py-2 text-[14px]" /></label>
       {limoHost(name) && <p id="site-hint" className="!mt-2 text-[14px] text-muted">Your site opens at <span className="text-white">{limoHost(name)}</span> about a minute after you save. <a href={`${SITE.limo}/#publish`} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">How to publish</a></p>}
       {err && <div className="text-[#ff9a8a]">{err}</div>}
-      <CtaButton disabled={busy} onClick={submit}>Save records</CtaButton>
-    </div>
+      <div role="status">
+        {state === "saved" ? (
+          <div className="flex min-h-[60px] items-center gap-3 rounded-[6px] border border-[rgba(157,255,200,.4)] px-[14px] py-3 text-[#9dffc8]"><Tick /><span><b className="font-medium">Saved onchain.</b> <span className="text-muted">Change any field to save again.</span></span></div>
+        ) : <CtaButton disabled={busy || state === "saving"} onClick={submit}>{state === "saving" ? "Saving…" : "Save records"}</CtaButton>}
+      </div>
+    </fieldset></div>
   );
 }
