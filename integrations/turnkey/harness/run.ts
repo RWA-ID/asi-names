@@ -70,11 +70,11 @@ try {
   const name = `${label}.asi`;
   const price = await asi.getPrice(name, { years: 1 });
   const t0 = Date.now();
-  const reg = await registerName(asi, walletClient, { name, years: 1, records: { address: account.address } }, (p) => {
+  const reg = await registerName(asi, walletClient, { name, years: 1, records: { address: account.address }, wrap: false }, (p) => {
     if (p.step === "tx-mined") console.log(`      mined: ${p.description}`);
   });
   const owner = await asi.getOwner(name);
-  check("register: owner is the Turnkey wallet", !!owner.owner && isAddressEqual(owner.owner, agentAddress) && owner.wrapped,
+  check("register: owner is the Turnkey wallet", !!owner.owner && isAddressEqual(owner.owner, agentAddress) && !owner.wrapped,
     `${name}, ${reg.hashes.length} txs, ${Math.round((Date.now() - t0) / 1000)}s, price ${price.total} wei`);
   const resolved = await asi.getAddress(name, { chainId: 8453 });
   check("register: name resolves to the wallet on Base", !!resolved && isAddressEqual(resolved, agentAddress));

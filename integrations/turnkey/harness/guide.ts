@@ -67,11 +67,11 @@ export async function createAgentPolicies(asi: AsiClient, payeeNames: string[]) 
 
   const policies = [
     {
-      // Commit to the controller, then register through the wrapped registrar, paying in ETH.
+      // Commit, then register, both on the controller, paying in ETH.
       policyName: "Agent: register .asi names",
       condition:
         `wallet_account.address == '${agent}' && activity.type == 'ACTIVITY_TYPE_SIGN_TRANSACTION_V2' && ` +
-        `eth.tx.chain_id == 1 && eth.tx.to in ['${ASI_CONTRACTS.controller}', '${ASI_CONTRACTS.wrappedRegistrar}'] && ` +
+        `eth.tx.chain_id == 1 && eth.tx.to == '${ASI_CONTRACTS.controller}' && ` +
         `eth.tx.value <= ${parseEther("0.01")}`,
     },
     {

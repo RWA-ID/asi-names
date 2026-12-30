@@ -47,7 +47,7 @@ MAINNET_RPC_URL=
 These versions were used to run the snippets:
 
 ```bash
-npm install @turnkey/sdk-server@8.11.0 @turnkey/viem@0.14.52 viem@2.58.10 @asi-names/sdk@0.1.6 @asi-names/payee@0.2.0 @x402/fetch@2.33.0 @x402/evm@2.33.0
+npm install @turnkey/sdk-server@8.11.0 @turnkey/viem@0.14.52 viem@2.58.10 @asi-names/sdk@0.1.7 @asi-names/payee@0.2.0 @x402/fetch@2.33.0 @x402/evm@2.33.0
 ```
 
 ---
@@ -88,7 +88,7 @@ const asi = createAsiClient({ publicClient });
 
 Run this once with the **root** client. It creates two policies for the agent's user:
 
-- **Register `.asi` names.** Registration is a commit to the controller, then the register call to the wrapped registrar, which mints the name as an ERC-1155 to the sender. The policy allows only those two contracts, on mainnet, with a value cap.
+- **Register `.asi` names.** Registration is a commit, then a register call, both to the .asi registrar controller, which mints the name to the agent's wallet. The policy allows only that contract, on mainnet, with a value cap.
 - **Pay named payees.** x402 `exact` payments on Base are EIP-3009 `TransferWithAuthorization` signatures for USDC. Turnkey parses EIP-712 payloads, so the policy can bind the recipient (`typed_message['to']`) to an allowlist. Here the allowlist is built by resolving `.asi` names to the address each holds for Base. A name with no Base address stops the setup instead of being skipped.
 
 ```tsx
@@ -122,7 +122,7 @@ const policies = [
     policyName: "Agent: register .asi names",
     condition:
       `wallet_account.address == '${agent}' && activity.type == 'ACTIVITY_TYPE_SIGN_TRANSACTION_V2' && ` +
-      `eth.tx.chain_id == 1 && eth.tx.to in ['${ASI_CONTRACTS.controller}', '${ASI_CONTRACTS.wrappedRegistrar}'] && ` +
+      `eth.tx.chain_id == 1 && eth.tx.to == '${ASI_CONTRACTS.controller}' && ` +
       `eth.tx.value <= ${parseEther("0.01")}`,
   },
   {
@@ -162,14 +162,15 @@ const price = await asi.getPrice(name, { years: 1 }); // in wei
 const { hashes } = await registerName(
   asi,
   walletClient,
-  { name, years: 1, records: { address: account.address } },
+  // wrap: false keeps the agent within the policy above, which allows only the controller.
+  { name, years: 1, records: { address: account.address }, wrap: false },
   (p) => console.log(p.step, p.description ?? "", p.secondsLeft ?? ""),
 );
 
 console.log(await asi.getAddress(name, { chainId: 8453 })); // the agent's wallet
 ```
 
-The name arrives wrapped (ERC-1155) in the agent's wallet. Other agents and services can now pay `my-agent.asi`, and look up its owner with `asi.getName(address)` after it sets a primary name with `asi.prepareSetPrimaryName(name)`.
+The name arrives in the agent's wallet as an ERC-721. To give it onchain card art, its owner can later wrap it with `asi.prepareWrap(name, owner)`, which this policy does not allow the agent to sign. Other agents and services can now pay `my-agent.asi`, and look up its owner with `asi.getName(address)` after it sets a primary name with `asi.prepareSetPrimaryName(name)`.
 
 ---
 

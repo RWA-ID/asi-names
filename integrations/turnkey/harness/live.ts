@@ -84,7 +84,7 @@ if (want("deny")) {
 
 if (want("register")) {
   if (!(await asi.isAvailable(NAME))) throw new Error(`${NAME} is not available`);
-  const r = await registerName(asi, walletClient, { name: NAME, years: 1, records: { address: account.address } }, (p) => {
+  const r = await registerName(asi, walletClient, { name: NAME, years: 1, records: { address: account.address }, wrap: false }, (p) => {
     if (p.step === "tx-sent" || p.step === "tx-mined") log(`register: ${p.step} ${p.description} ${p.hash}`);
   });
   const owner = await asi.getOwner(NAME);
