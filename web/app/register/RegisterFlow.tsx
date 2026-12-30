@@ -49,9 +49,10 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
   const [recordsOpen, setRecordsOpen] = useState(false);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [phase, setPhase] = useState<"form" | "waiting" | "ready" | "done">("form");
+  const [phase, setPhase] = useState<"form" | "waiting" | "ready" | "wrap" | "done">("form");
   const [pending, setPending] = useState<Pending | null>(null);
   const [left, setLeft] = useState(0);
+  const [wrapped, setWrapped] = useState(false);
   const { run, steps, busy, reset } = useSteps();
 
   const owner: Address | null = ownerInput ? (isAddress(ownerInput) ? getAddress(ownerInput) : null) : address ?? null;
@@ -150,13 +151,25 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
       if (at === 0n) { save(key(name, address), null); setPending(null); setPhase("form"); return setError("The commit wasn't found onchain. Please commit again."); }
       const txs = await asi.prepareRegister({ ...params, payer: address });
       const ok = await run(txs);
-      if (ok) { save(key(name, address), null); setPhase("done"); }
+      if (!ok) return;
+      save(key(name, address), null);
+      setWrapped(false);
+      // Only the owner can wrap; a name bought for someone else is theirs to wrap.
+      setPhase(getAddress(pending.owner) === getAddress(address) ? "wrap" : "done");
     } catch (e) { setError((e as Error).message.split("\n")[0]!); }
   }, [name, address, pending, run, reset]);
 
+  const wrap = useCallback(async () => {
+    if (!name || !address) return;
+    setError(null); reset();
+    try {
+      if (await run(await asi.prepareWrap(name, address))) { setWrapped(true); setPhase("done"); }
+    } catch (e) { setError((e as Error).message.split("\n")[0]!); }
+  }, [name, address, run, reset]);
+
   const label = name?.split(".")[0] ?? "";
   const pct = phase === "form" ? 0 : phase === "waiting" ? Math.min(50, ((62 - left) / 62) * 50) : phase === "ready" ? 50 : 100;
-  const stepOn = [true, phase !== "form", phase === "done"];
+  const stepOn = [true, phase !== "form", phase === "wrap" || phase === "done"];
   const usdLine = price ? `$${price.usd.toFixed(2)} · ${years} year${years > 1 ? "s" : ""} + gas · ${labelLength(label) >= 4 ? "standard" : `${labelLength(label)}-character premium`} name` : "+ gas";
 
   return (
@@ -264,11 +277,22 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
                 </div>
               )}
 
+              {phase === "wrap" && name && (
+                <div className="flex flex-col gap-6 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between">
+                  <div className="flex flex-col gap-3">
+                    <span className="text-[clamp(36px,4vw,56px)] leading-none tracking-[-0.04em]"><span className="break-all text-accent">{name}</span> is&nbsp;yours.</span>
+                    <span className="max-w-[520px] text-[17px] leading-[1.5] text-muted">Last step: wrap it so its card shows on OpenSea and in wallets. It&rsquo;s two quick transactions, gas only.</span>
+                    <button type="button" disabled={busy} onClick={() => { setError(null); reset(); setPhase("done"); }} className="self-start text-[15px] text-muted underline hover:text-white disabled:opacity-50">Skip, I&rsquo;ll do it later</button>
+                  </div>
+                  {!connected ? <CtaButton tall onClick={() => open()}>Connect wallet</CtaButton> : <CtaButton tall onClick={wrap} disabled={busy}>Add its card</CtaButton>}
+                </div>
+              )}
+
               {phase === "done" && name && (
                 <div className="flex flex-col gap-6 min-[720px]:flex-row min-[720px]:items-end min-[720px]:justify-between">
                   <div className="flex flex-col gap-3">
                     <span className="text-[clamp(36px,4vw,56px)] leading-none tracking-[-0.04em]"><span className="break-all text-accent">{name}</span> is&nbsp;yours.</span>
-                    <span className="max-w-[520px] text-[17px] leading-[1.5] text-muted">It resolves on every EVM chain and shows its card on OpenSea. Make it your wallet&rsquo;s primary name so apps show it instead of 0x….</span>
+                    <span className="max-w-[520px] text-[17px] leading-[1.5] text-muted">{wrapped ? "It resolves on every EVM chain and shows its card on OpenSea." : "It resolves on every EVM chain. Its owner can add the card any time with the Wrap button on the name’s page."} Make it your wallet&rsquo;s primary name so apps show it instead of 0x….</span>
                   </div>
                   <CtaButton tall href={`/name/?n=${encodeURIComponent(name)}`}>Manage {name}</CtaButton>
                 </div>
@@ -278,13 +302,13 @@ export function RegisterCore({ initialName, sheet = false }: { initialName: stri
               {error && <div className="rounded-[6px] border border-[#ff9a8a]/40 bg-[#ff9a8a]/10 p-4 text-[15px] text-[#ffd0c8]">{error}</div>}
             </div>
           )}
-          <p className="mono max-w-[760px] text-[12px] leading-[1.6] text-faint">Two transactions: a commit, then the register about a minute later, so nobody can front-run your name. You can close {sheet ? "this window" : "this page"} in between; it resumes {sheet ? "when you search the name again" : "here"}.</p>
+          <p className="mono max-w-[760px] text-[12px] leading-[1.6] text-faint">Two transactions: a commit, then the register about a minute later, so nobody can front-run your name. Adding its card afterwards takes two more and is optional. You can close {sheet ? "this window" : "this page"} in between; it resumes {sheet ? "when you search the name again" : "here"}.</p>
         </div>
 
         {!sheet && <aside className="flex flex-col gap-4 embed:hidden min-[1100px]:pt-[150px]">
           <NameCard name={name ?? "yourname.asi"} className="w-full max-w-[380px] shadow-[0_40px_100px_rgba(0,0,0,.5)]" />
           <dl className="flex max-w-[380px] flex-col text-[15px]">
-            {[["Token", "Wrapped ERC-1155"], ["Card art", "Onchain SVG"], ["Contracts owned by", "2-of-3 Safe"]].map(([k, v], i) => (
+            {[["Token", "ERC-1155 once wrapped"], ["Card art", "Onchain SVG"], ["Contracts owned by", "2-of-3 Safe"]].map(([k, v], i) => (
               <div key={k} className={`flex justify-between py-3 ${i < 2 ? "border-b border-white/10" : ""}`}><dt className="text-muted">{k}</dt><dd>{v}</dd></div>
             ))}
           </dl>

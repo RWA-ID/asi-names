@@ -7,6 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createTestClient, encodeAbiParameters, http, keccak256, parseEther, publicActions, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { mainnet } from "viem/chains";
+import { ASI_CONTRACTS } from "@asi-names/sdk";
 import { createServer } from "../src/server.js";
 
 const PORT = 8547;
@@ -49,7 +50,11 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
     await anvil.setBalance({ address: user.address, value: parseEther("5") });
     const slot = keccak256(encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [user.address, 9n]));
     await anvil.setStorageAt({ address: USDC, index: slot, value: `0x${(1_000_000_000n).toString(16).padStart(64, "0")}` });
-    const server = createServer({ RPC_URL: RPC });
+    // Public RPCs refuse old eth_getLogs. The test wallet is new, so "no logs up to the fork block" is
+    // the true history for it; everything it does here is read live from the fork.
+    const forkBlock = String(await anvil.getBlockNumber());
+    const LOG_INDEX = { get: async () => ({ v: 1, to: forkBlock, logs: [] }), put: async () => {} };
+    const server = createServer({ RPC_URL: RPC, LOG_INDEX });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await server.connect(a);
     mcp = new Client({ name: "e2e", version: "0" });
@@ -98,22 +103,28 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
 
     const r = await call("resolve", { name: "mcp-e2e-one.asi", chain_ids: [8453, 42161] });
     expect(r.data).toMatchObject({
-      registered: true, wrapped: true, owner: user.address,
+      registered: true, wrapped: false, owner: user.address,
       addresses_by_chain_id: { "1": user.address, "8453": user.address, "42161": user.address },
       text_records_untrusted: { url: "https://example.com" },
       solana_address: "AdjY2vkmKAQjK6Ddm68ZTf5wrSfrvBuYXjFBxx1gjwn1",
     });
     expect(r.data.website).toMatch(/^ipfs:\/\/bafy/);
+
+    expect(step2.data.steps.map((s: { to: string }) => s.to)).toEqual([ASI_CONTRACTS.controller]);
+    expect(step2.data.next).toMatch(/prepare_wrap/);
+    const wrap = await call("prepare_wrap", { name: "mcp-e2e-one", wallet: user.address });
+    await runSteps(wrap.data.steps);
+    expect((await call("resolve", { name: "mcp-e2e-one" })).data.wrapped).toBe(true);
   }, 180_000);
 
-  it("registers with USDC (approve relayed only toward the wrapped registrar)", async () => {
+  it("registers with USDC (approve + register on the controller)", async () => {
     const args = { name: "mcp-e2e-usdc", wallet: user.address, payment: "USDC" };
     const s1 = await call("prepare_registration", args);
     await runSteps(s1.data.steps);
     await anvil.increaseTime({ seconds: 70 });
     await anvil.mine({ blocks: 1 });
     const s2 = await call("prepare_register_complete", { ...args, secret: s1.data.secret });
-    expect(s2.data.steps.length).toBe(2);
+    expect(s2.data.steps.map((s: { to: string }) => s.to)).toEqual([USDC, ASI_CONTRACTS.controller]);
     await runSteps(s2.data.steps);
     expect((await call("check_name", { name: "mcp-e2e-usdc" })).data.owner).toBe(user.address);
   }, 180_000);
@@ -173,6 +184,14 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
     expect((await call("send_transaction", { signed_transaction: raw })).data.error).toMatch(/only broadcasts its own/);
   });
 
+  it("send_transaction refuses a registration through the wrapped registrar, but relays renewals", async () => {
+    const raw = await user.signTransaction({ type: "eip1559", chainId: 1, to: ASI_CONTRACTS.wrappedRegistrar, data: `0x${"ab".repeat(68)}`, value: 1n, nonce: 0, gas: 21000n, maxFeePerGas: 1n, maxPriorityFeePerGas: 1n });
+    expect((await call("send_transaction", { signed_transaction: raw })).data.error).toMatch(/prepare_registration/);
+    const renew = await call("prepare_renew", { name: "mcp-e2e-usdc", wallet: user.address, years: 1, payment: "USDC" });
+    expect(renew.data.steps.map((s: { to: string }) => s.to)).toEqual([USDC, ASI_CONTRACTS.wrappedRegistrar]);
+    await runSteps(renew.data.steps);
+  }, 60_000);
+
   it("a DNSSEC-claimed name without a resolver gets a setResolver step first", async () => {
     // x402fi.asi was claimed via DNSSEC with no resolver, then wrapped with the PublicResolver on
     // mainnet (2026-11-28). Clear its resolver on the fork to recreate the claimed state.
@@ -200,13 +219,7 @@ describe.runIf(process.env.FORK)("MCP e2e on a mainnet fork", () => {
 
   it("prepare_wrap: wraps an unwrapped name; the relay accepts only the approval to the NameWrapper", async () => {
     const { encodeFunctionData, parseAbi, toBytes } = await import("viem");
-    const nw = parseAbi(["function unwrapETH2LD(bytes32 labelhash, address registrant, address controller)"]);
-    await anvil.impersonateAccount({ address: user.address });
-    const h = await anvil.sendUnsignedTransaction({ from: user.address, to: "0xDbD333d657a56fA884Df3661B14460C8d9165b5E",
-      data: encodeFunctionData({ abi: nw, functionName: "unwrapETH2LD", args: [keccak256(toBytes("mcp-e2e-usdc")), user.address, user.address] }) });
-    expect((await anvil.waitForTransactionReceipt({ hash: h })).status).toBe("success");
-    await anvil.stopImpersonatingAccount({ address: user.address });
-
+    // mcp-e2e-usdc was registered above and never wrapped
     const list = await call("list_names", { address: user.address });
     expect(list.data.names.find((n: { name: string }) => n.name === "mcp-e2e-usdc.asi").wrapped).toBe(false);
     expect(list.data.note).toMatch(/mcp-e2e-usdc\.asi is unwrapped.*prepare_wrap/);

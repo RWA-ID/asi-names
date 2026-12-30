@@ -47,9 +47,14 @@ await registerName(asi, walletClient, {
 ```
 
 Registration takes 2 transactions, plus an approval when you pay in a stablecoin: a commit, then
-`register` at least 60 seconds later. The wait is measured in block time. Names are minted
-**wrapped** (ERC-1155), which carries the onchain card art. Before the commit, the SDK checks that
-the owner can receive the ERC-1155 token.
+`register` at least 60 seconds later. The wait is measured in block time. The name goes straight to
+the owner. `registerName` then **wraps** it (an approval and the wrap), which makes it the ERC-1155
+that carries the onchain card art. Before the commit, the SDK checks that the owner can receive the
+ERC-1155 token.
+
+Only the owner can wrap, so when `owner` is another address the name is delivered unwrapped. Pass
+`wrap: false` to skip the wrap. The result has `wrapped`, and `wrapError` if the name was registered
+but the wrap failed: the name is yours either way, and `prepareWrap` can be run again.
 
 Wallet-agnostic builders return `{ to, data, value }`, which you can send from a Safe, an agent
 wallet, ethers and so on:
@@ -58,10 +63,11 @@ wallet, ethers and so on:
 const { tx, secret } = await asi.prepareCommit({ name, owner, records });
 // …wait ≥ 60s after it is mined…
 const txs = await asi.prepareRegister({ name, owner, records, secret, token: "USDC" });
+// …once registered, the owner adds the onchain card…
+const wrapTxs = await asi.prepareWrap(name, owner);
 asi.prepareRenew({ name, years: 1 });
 asi.prepareSetRecords(name, { texts: { avatar: "ipfs://…" } });
 asi.prepareSetPrimaryName(name);       // primary on every EVM chain
-await asi.prepareWrap(name, holder);   // unwrapped name -> ERC-1155 with its onchain card
 ```
 
 A Solana address is stored as its raw 32-byte public key (ENSIP-9, coin type 501).
@@ -84,7 +90,7 @@ const { tx, secret } = await asi.prepareCommit({ name: "myagent", owner: agentEt
 const [register] = await asi.prepareRegister({ name: "myagent", owner: agentEth, records, secret });
 ```
 
-Names that arrive unwrapped (trademark DNSSEC claim, direct ERC-721 transfer) show no card art on
+Names that are still unwrapped (new registrations, trademark DNSSEC claims, direct ERC-721 transfers) show no card art on
 OpenSea or in wallets. `prepareWrap` returns an approval for that one token when missing, then the
 `wrapETH2LD` call; a name with no resolver is pointed at the .asi PublicResolver.
 

@@ -10,6 +10,6 @@ export const FAQ: { q: string; a: ReactNode }[] = [
   { q: "Why two transactions to register?", a: <>Commit, then register about a minute later. The commit hides which name you want, so nobody watching the mempool can register it first.</> },
   { q: "What happens when a name expires?", a: <>There is a 90-day grace period in which only the owner can renew. After it the name is released, first with the decaying premium, then at the normal price.</> },
   { q: "Who controls the contracts?", a: <>Every contract is owned by a 2-of-3 Safe, and .asi is permanently locked to its registrar in the root. All contracts are verified on Etherscan. The fork of ENS v1 is open source.</> },
-  { q: "Why is my name’s art missing on OpenSea?", a: <>Only wrapped names (ERC-1155) carry the onchain card. Names registered here are wrapped automatically. If you received a name unwrapped (for example through the trademark claim), open it under My names and press &ldquo;Wrap&rdquo;.</> },
+  { q: "Why is my name’s art missing on OpenSea?", a: <>Only wrapped names (ERC-1155) carry the onchain card. Registration offers this as its last step. If you skipped it, or received a name unwrapped (for example through the trademark claim), open it under My names and press &ldquo;Wrap&rdquo;.</> },
   { q: "Can AI agents register names themselves?", a: <>Yes. Connect any MCP client to <span className="mono">{SITE.mcp}</span>. The server holds no keys: it returns transactions for the agent&rsquo;s own wallet to sign.</> },
 ];

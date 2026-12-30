@@ -60,7 +60,9 @@ describe.runIf(process.env.FORK)("fork e2e", () => {
         contenthash: "ipfs://QmRAQB6YaCyidP37UdDnjFY5vQuiBrcqdyoW1CuDgwxkD4",
       },
     }, fastForward);
-    expect(r.hashes.length).toBe(2);
+    expect(r).toMatchObject({ wrapped: true });
+    expect(r.wrapError).toBeUndefined();
+    expect(r.hashes.length).toBe(4); // commit, register, approve, wrap
 
     expect(await asi.getOwner("sdk-e2e-agent.asi")).toEqual({ owner: user.address, wrapped: true });
     expect(await asi.getAddress("sdk-e2e-agent.asi")).toBe(user.address);
@@ -116,7 +118,7 @@ describe.runIf(process.env.FORK)("fork e2e", () => {
     const slot = (await import("viem")).keccak256((await import("viem")).encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [user.address, 9n]));
     await test.setStorageAt({ address: USDC, index: slot, value: ("0x" + (1_000_000_000n).toString(16).padStart(64, "0")) as `0x${string}` });
     const r = await registerName(asi, wallet, { name: "sdk-usdc", years: 1, token: "USDC", records: { address: user.address } }, fastForward);
-    expect(r.hashes.length).toBe(3); // commit, approve, register
+    expect(r.hashes.length).toBe(5); // commit, approve, register, approve NameWrapper, wrap
     expect((await asi.getOwner("sdk-usdc")).owner).toBe(user.address);
 
     const before = await asi.getExpiry("sdk-usdc");
@@ -125,6 +127,49 @@ describe.runIf(process.env.FORK)("fork e2e", () => {
       expect((await pub.waitForTransactionReceipt({ hash: h })).status).toBe("success");
     }
     expect((await asi.getExpiry("sdk-usdc"))! - before!).toBe(365n * 86400n);
+  }, 180_000);
+
+  it("whoever sends the register tx, the name goes to the committed owner", async () => {
+    const thief = privateKeyToAccount(generatePrivateKey());
+    await test.setBalance({ address: thief.address, value: parseEther("1") });
+    const thiefWallet = createWalletClient({ chain, account: thief, transport: http(RPC) });
+    const p = { name: "sdk-frontrun", owner: user.address, records: { address: user.address } };
+    const { tx, secret } = await asi.prepareCommit(p);
+    await pub.waitForTransactionReceipt({ hash: await wallet.sendTransaction({ to: tx.to, data: tx.data, value: tx.value }) });
+    await test.increaseTime({ seconds: 70 }); await test.mine({ blocks: 1 });
+
+    const [reg] = await asi.prepareRegister({ ...p, secret });
+    expect(reg!.to).toBe(ASI_CONTRACTS.controller);
+    // same secret, different owner: not what was committed
+    const [stolen] = await asi.prepareRegister({ ...p, owner: thief.address, secret });
+    await expect(thiefWallet.sendTransaction({ to: stolen!.to, data: stolen!.data, value: stolen!.value })).rejects.toThrow();
+    // the exact tx, sent first by someone else
+    const h = await thiefWallet.sendTransaction({ to: reg!.to, data: reg!.data, value: reg!.value });
+    expect((await pub.waitForTransactionReceipt({ hash: h })).status).toBe("success");
+    expect(await asi.getOwner("sdk-frontrun")).toEqual({ owner: user.address, wrapped: false });
+
+    // nobody else can wrap it, even between the buyer's approval and wrap
+    const [approve, wrap] = await asi.prepareWrap("sdk-frontrun", user.address);
+    await pub.waitForTransactionReceipt({ hash: await wallet.sendTransaction({ to: approve!.to, data: approve!.data }) });
+    await expect(thiefWallet.sendTransaction({ to: wrap!.to, data: wrap!.data })).rejects.toThrow();
+    await pub.waitForTransactionReceipt({ hash: await wallet.sendTransaction({ to: wrap!.to, data: wrap!.data }) });
+    const [owner, fuses] = await pub.readContract({ address: ASI_CONTRACTS.nameWrapper, abi: parseAbi(["function getData(uint256) view returns (address, uint32, uint64)"]), functionName: "getData", args: [BigInt(namehash("sdk-frontrun.asi"))] });
+    expect(owner).toBe(user.address);
+    expect(fuses & 0xffff).toBe(0);
+  }, 120_000);
+
+  it("registers for another owner, or with wrap: false, without wrapping; fuses only go to the wrap", async () => {
+    const other = privateKeyToAccount(generatePrivateKey()).address;
+    const r = await registerName(asi, wallet, { name: "sdk-gift", owner: other }, fastForward);
+    expect(r).toMatchObject({ wrapped: false });
+    expect(r.hashes.length).toBe(2);
+    expect(await asi.getOwner("sdk-gift")).toEqual({ owner: other, wrapped: false });
+    await expect(asi.prepareCommit({ name: "sdk-fuses", owner: user.address, fuses: 1 })).rejects.toThrow(/prepareWrap/);
+    await expect(registerName(asi, wallet, { name: "sdk-fuses", owner: other, fuses: 1 }, fastForward)).rejects.toThrow(/Fuses/);
+    const f = await registerName(asi, wallet, { name: "sdk-fuses", fuses: 1 }, fastForward);
+    expect(f.wrapped).toBe(true);
+    const [, fuses] = await pub.readContract({ address: ASI_CONTRACTS.nameWrapper, abi: parseAbi(["function getData(uint256) view returns (address, uint32, uint64)"]), functionName: "getData", args: [BigInt(namehash("sdk-fuses.asi"))] });
+    expect(fuses & 0xffff).toBe(1);
   }, 180_000);
 
   it("wraps an unwrapped name (approve this token + wrapETH2LD) and points a resolver-less name at the PublicResolver", async () => {

@@ -23,12 +23,18 @@ export const resolverAbi = parseAbi([
   "function multicall(bytes[] data) returns (bytes[] results)",
 ]);
 
+const registration =
+  "(string label, address owner, uint256 duration, bytes32 secret, address resolver, bytes[] data, uint8 reverseRecord, bytes32 referrer)";
+
 export const controllerAbi = parseAbi([
   "function available(string label) view returns (bool)",
   "function valid(string label) pure returns (bool)",
   "function rentPrice(string label, uint256 duration) view returns ((uint256 base, uint256 premium) price)",
   "function rentPriceInToken(string label, uint256 duration, address token) view returns (uint256 baseAmount, uint256 premiumAmount)",
+  `function makeCommitment(${registration} registration) pure returns (bytes32)`,
   "function commit(bytes32 commitment)",
+  `function register(${registration} registration) payable`,
+  `function registerWithToken(${registration} registration, address token)`,
   "function commitments(bytes32) view returns (uint256)",
   "function minCommitmentAge() view returns (uint256)",
   "function maxCommitmentAge() view returns (uint256)",

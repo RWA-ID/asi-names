@@ -23,11 +23,11 @@ no keys and never signs**: every write comes back as ready-to-sign steps, each w
 |---|---|
 | `check_name` | Shows whether a name is available, reserved or taken, and its price per year in ETH, USDC and USDT. |
 | `prepare_registration` | Step 1: checks the balance and whether the owner can receive the name, then returns the commit and a `secret`. |
-| `prepare_register_complete` | Step 2, about 60 s later: checks the commit's age, then returns an approval (stablecoin only) and the register transaction. |
+| `prepare_register_complete` | Step 2, about 60 s later: checks the commit's age, then returns an approval (stablecoin only) and the register transaction. The name goes straight to its owner. |
 | `prepare_renew` | Renews any name through the NameWrapper, which keeps the expiry in sync. |
 | `prepare_set_records` | Sets addresses (all EVM chains, per chain, or Solana via `records.solana`), texts and the IPFS website. Only the wallet that controls the name can do this. |
 | `prepare_set_primary_name` | Sets the primary name on every EVM chain, and adds the address step first when the name doesn't resolve back to the wallet yet. |
-| `prepare_wrap` | Wraps a name that arrived unwrapped (DNSSEC claim, direct transfer) so it becomes the ERC-1155 with its onchain card: an approval for that one name, then the wrap. |
+| `prepare_wrap` | Run it after registering, or on any unwrapped name (DNSSEC claim, direct transfer): the owner wraps the name so it becomes the ERC-1155 with its onchain card: an approval for that one name, then the wrap. |
 | `resolve` | Returns addresses per chain, the Solana address (`solana_address`), text records (marked untrusted), the website, owner and expiry. |
 | `reverse_lookup` | Returns the verified primary name of an address on a chain. |
 | `list_names` | Lists the names a wallet holds, after checking each owner onchain, and flags unwrapped ones. |
@@ -36,7 +36,7 @@ no keys and never signs**: every write comes back as ready-to-sign steps, each w
 | `deploy_site` | Uploads a static website (index.html plus assets; base64 for images and fonts) to IPFS through asi.limo and returns its price for one year: $0.25 up to 10 MB, $0.50 up to 25 MB, $1 up to 50 MB, $2 up to 100 MB. Nothing is charged here; unpaid uploads are deleted after 30 minutes. Larger sites upload over HTTP: see https://asi.limo/api. |
 | `pay_site` | Pays for an uploaded site (or renews it, `renew: true`) with an x402 payment (USDC on Base, e.g. PayBox `pay_x402`'s `x_payment`) or an MPP credential (OUSD on Tempo). Never charges twice. Then `prepare_set_records` with `records.contenthash` makes it the name's website at `https://<name>.asi.limo`. |
 | `site_status` | Whether an uploaded site is unpaid, being paid or hosted, and until when. |
-| `send_transaction` | Broadcasts a signed step. Only .asi contracts, USDC/USDT approvals to the .asi wrapped registrar and a name approval to the NameWrapper are relayed. |
+| `send_transaction` | Broadcasts a signed step. Only .asi contracts, USDC/USDT approvals to the .asi registrar contracts and a name approval to the NameWrapper are relayed. |
 
 ### Email for a name
 

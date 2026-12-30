@@ -26,7 +26,7 @@ free. Writes come back as **unsigned transactions** for the user's own wallet to
 | Find the primary name of an address | `reverse_lookup` |
 | See if a name is free, and its price | `check_name` |
 | List the names a wallet holds | `list_names` |
-| Register a name (two steps) | `prepare_registration`, then `prepare_register_complete` |
+| Register a name (two steps, then its card) | `prepare_registration`, `prepare_register_complete`, then `prepare_wrap` |
 | Renew a name | `prepare_renew` |
 | Change addresses, text records or the website | `prepare_set_records` |
 | Make a name the wallet's primary name | `prepare_set_primary_name` |
@@ -43,7 +43,8 @@ free. Writes come back as **unsigned transactions** for the user's own wallet to
 2. **Registration is two steps.** `prepare_registration` returns a commit transaction and
    a `secret`. After the commit is mined, wait about 60 seconds (at most 24 hours), then
    call `prepare_register_complete` with the same name, wallet, owner, years, records,
-   payment and secret. Keep the secret until registration succeeds.
+   payment and secret. Keep the secret until registration succeeds. Then offer
+   `prepare_wrap`, signed by the owner, to add the onchain card.
 3. **Only `.asi`.** Give a bare name (`alice`) or a full one (`alice.asi`). A name with
    another suffix (`vitalik.eth`) is refused, never converted: `vitalik.asi` would be a
    different name that may belong to someone else.

@@ -84,7 +84,11 @@ export interface RegisterParams {
   secret?: Hex;
   /** Pay in a stablecoin instead of ETH. */
   token?: PaymentToken;
-  /** NameWrapper owner-controlled fuses to burn (default none). */
+  /**
+   * NameWrapper owner-controlled fuses to burn (default none). Fuses belong to the wrap, not the
+   * registration: `registerName` burns them in its wrap step. With the step-by-step builders, pass
+   * them to `prepareWrap`; `prepareCommit` and `prepareRegister` refuse them.
+   */
   fuses?: number;
   referrer?: Hex;
 }
@@ -123,18 +127,23 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
     }
   }
 
-  function argsFor(p: RegisterParams, secret: Hex) {
+  /**
+   * The controller's Registration struct. The owner is the buyer and every field is part of the
+   * commitment, so whoever sends the register tx, the name goes to the buyer as committed.
+   */
+  function registrationFor(p: RegisterParams, secret: Hex) {
+    if (p.fuses) throw new AsiNameError("Fuses are burned when the name is wrapped: pass them to prepareWrap (or use registerName)");
     const name = normalizeAsiName(p.name);
     const parts = name.split(".");
     if (parts.length !== 2) throw new AsiNameError(`Register second-level names only (got "${name}")`);
     return {
       label: parts[0]!,
-      wrappedOwner: getAddress(p.owner),
+      owner: getAddress(p.owner),
       duration: yearsToSeconds(p.years ?? 1),
-      userSecret: secret,
+      secret,
       resolver: C.publicResolver as Address,
       data: recordCalls(name, p.records ?? {}),
-      ownerControlledFuses: p.fuses ?? 0,
+      reverseRecord: 0,
       referrer: p.referrer ?? ("0x" + "00".repeat(32)) as Hex,
     } as const;
   }
@@ -286,9 +295,9 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
      */
     async prepareCommit(p: RegisterParams): Promise<{ tx: TxRequest; secret: Hex; commitment: Hex }> {
       const secret = p.secret ?? randomSecret();
-      const a = argsFor(p, secret);
+      const a = registrationFor(p, secret);
       const commitment = await client.readContract({
-        address: C.wrappedRegistrar, abi: wrappedRegistrarAbi, functionName: "makeCommitment", args: [a],
+        address: C.controller, abi: controllerAbi, functionName: "makeCommitment", args: [a],
       });
       return {
         secret,
@@ -304,36 +313,37 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
     /**
      * Step 2 of 2. Returns the txs to send in order: an ERC-20 approval when paying with a
      * stablecoin and the allowance is short, then the register tx. ETH payments include a 3%
-     * buffer for price movement; the excess is refunded in the same tx.
+     * buffer for price movement; the excess is refunded in the same tx. The name arrives unwrapped
+     * (ERC-721) at `owner`, who can then add the onchain card with `prepareWrap`.
      */
     async prepareRegister(p: RegisterParams & { secret: Hex; payer?: Address }): Promise<TxRequest[]> {
-      const a = argsFor(p, p.secret);
+      const a = registrationFor(p, p.secret);
       const price = await api.getPrice(p.name, { years: p.years, token: p.token });
       const label = `${a.label}.asi`;
       if (p.token) {
         const token = ASI_TOKENS[p.token];
         const txs: TxRequest[] = [];
         const allowance = await client.readContract({
-          address: token, abi: erc20Abi, functionName: "allowance", args: [getAddress(p.payer ?? p.owner), C.wrappedRegistrar],
+          address: token, abi: erc20Abi, functionName: "allowance", args: [getAddress(p.payer ?? p.owner), C.controller],
         });
         if (allowance < price.total) {
           txs.push({
             to: token, value: 0n, chainId: 1,
-            data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [C.wrappedRegistrar, price.total] }),
+            data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [C.controller, price.total] }),
             description: `Approve ${Number(price.total) / 1e6} ${p.token} for ${label}`,
           });
         }
         txs.push({
-          to: C.wrappedRegistrar, value: 0n, chainId: 1,
-          data: encodeFunctionData({ abi: wrappedRegistrarAbi, functionName: "registerWithToken", args: [a, token] }),
+          to: C.controller, value: 0n, chainId: 1,
+          data: encodeFunctionData({ abi: controllerAbi, functionName: "registerWithToken", args: [a, token] }),
           description: `Register ${label} (${p.years ?? 1}y, ${Number(price.total) / 1e6} ${p.token})`,
         });
         return txs;
       }
       const value = (price.total * 103n) / 100n;
       return [{
-        to: C.wrappedRegistrar, value, chainId: 1,
-        data: encodeFunctionData({ abi: wrappedRegistrarAbi, functionName: "register", args: [a] }),
+        to: C.controller, value, chainId: 1,
+        data: encodeFunctionData({ abi: controllerAbi, functionName: "register", args: [a] }),
         description: `Register ${label} (${p.years ?? 1}y, ~${Number(price.total) / 1e18} ETH)`,
       }];
     },
@@ -390,12 +400,13 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
 
     /**
      * Wrap an unwrapped second-level name so it becomes an ERC-1155 with the onchain card art
-     * (OpenSea and wallets show nothing for the bare ERC-721). Names from the DNSSEC claim or a
-     * direct transfer arrive unwrapped. `owner` must hold the ERC-721 and signs every step:
+     * (OpenSea and wallets show nothing for the bare ERC-721). New registrations, DNSSEC claims
+     * and direct transfers arrive unwrapped. `owner` must hold the ERC-721 and signs every step:
      * a per-token approval for the NameWrapper when missing, then the wrap. A name with no
      * resolver is pointed at the .asi PublicResolver; an existing resolver is kept.
+     * `fuses`: owner-controlled fuses to burn (irreversible until expiry; default none).
      */
-    async prepareWrap(name: string, owner: Address): Promise<TxRequest[]> {
+    async prepareWrap(name: string, owner: Address, opts: { fuses?: number } = {}): Promise<TxRequest[]> {
       const label = secondLevelLabel(name);
       const n = `${label}.asi`;
       const node = namehash(n);
@@ -426,13 +437,13 @@ export function createAsiClient(opts: AsiClientOptions = {}) {
       }
       const setResolver = resolver === zeroAddress ? (C.publicResolver as Address) : zeroAddress; // zero keeps the current resolver
       txs.push({ to: C.nameWrapper, value: 0n, chainId: 1, description: `Wrap ${n} so it carries its onchain card`,
-        data: encodeFunctionData({ abi: nameWrapperAbi, functionName: "wrapETH2LD", args: [label, signer, 0, setResolver] }) });
+        data: encodeFunctionData({ abi: nameWrapperAbi, functionName: "wrapETH2LD", args: [label, signer, opts.fuses ?? 0, setResolver] }) });
       return txs;
     },
 
     /**
      * Wrapped names arrive as ERC-1155 tokens. A contract or EIP-7702 account that does not accept
-     * them would make the register step revert after the commit was paid for, so check first.
+     * them would make the wrap revert, so check before the commit is paid for.
      */
     async canReceiveWrapped(owner: Address): Promise<boolean> {
       const code = await client.getCode({ address: getAddress(owner) });

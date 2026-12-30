@@ -68,8 +68,8 @@ mainnet UniversalResolver. Resolution is **fully onchain: no gateways, no CCIP-R
   the Safe can reassign the TLD.
 - **Names.** Second-level names (`alice.asi`) are ERC-721 tokens in the BaseRegistrar. Wrapping
   turns them into ERC-1155 tokens in the NameWrapper, which carry fuses, subnames and the onchain
-  card art. Names registered through the wrapped registrar, the website, the SDK or the MCP are
-  wrapped automatically.
+  card art. Names are registered to their owner first; the website, the SDK
+  and the MCP then offer the wrap.
 - **Records.** The PublicResolver stores addresses (ENSIP-9/11), text records and an EIP-1577
   contenthash (IPFS/IPNS websites).
 - **Resolution.** The UniversalResolver resolves any name in one call, entirely onchain. Its
@@ -181,16 +181,18 @@ Yearly rent depends on the label's length in Unicode code points (`StringUtils.s
 
 ## Registering, renewing, wrapping
 
-**Recommended path (wrapped, with card art):** use `ASIWrappedRegistrar`.
+**Recommended path:** register on `ASIRegistrarController` (ENS-compatible ABI), then wrap.
 
 ```
-1. c = ASIWrappedRegistrar.makeCommitment(args)   // args.wrappedOwner is bound into the secret
+1. c = ASIRegistrarController.makeCommitment(registration)
    ASIRegistrarController.commit(c)
 2. wait ≥ 60 s (≤ 24 h)
-3. ASIWrappedRegistrar.register{value}(args)       // ETH, or registerWithToken(args, USDC|USDT) after approve
+3. ASIRegistrarController.register{value}(registration)   // ETH, or registerWithToken(registration, USDC|USDT) after approve
+4. BaseRegistrar.approve(NameWrapper, tokenId)            // from the owner, for the card art
+   NameWrapper.wrapETH2LD(label, owner, 0, address(0))    // address(0) keeps the resolver
 ```
 
-`RegisterArgs = (label, wrappedOwner, duration, userSecret, resolver, data[], ownerControlledFuses, referrer)`.
+`Registration = (label, owner, duration, secret, resolver, data[], reverseRecord, referrer)`.
 `data` holds PublicResolver calls (`setAddr`, `setText`, `setContenthash`) for the name's node, and
 they run during registration.
 
@@ -199,11 +201,8 @@ they run during registration.
   Renewing directly on `ASIRegistrarController.renew` only extends the registrar, and after the old
   wrapper expiry the owner would appear gone. Call `ASIWrappedRegistrar.sync(label)` (free) to repair
   that.
-- **Wrap an unwrapped name:** call `BaseRegistrar.setApprovalForAll(NameWrapper, true)`, then
-  `NameWrapper.wrapETH2LD(label, owner, 0, PublicResolver)`. Names delivered by the trademark claim
-  or by a Safe assignment arrive unwrapped.
-- **Unwrapped registration** (ENS-compatible ABI): `ASIRegistrarController.register(Registration)`.
-  The name has no card art until it is wrapped.
+- **Wrap an unwrapped name:** step 4 above. Names delivered by the trademark claim or by a Safe
+  assignment also arrive unwrapped; pass the PublicResolver if the name has no resolver.
 
 ---
 
@@ -517,7 +516,7 @@ Every Safe batch was simulated as the Safe against mainnet state before signing.
 - **Oracle.** A stale ETH/USD feed (more than 3 h old) pauses ETH-priced registration. Stablecoin
   payments continue to work.
 - **Relay.** The MCP's `send_transaction` only relays transactions to `.asi` contracts, plus
-  USDC/USDT approvals whose spender is the wrapped registrar.
+  USDC/USDT approvals whose spender is a `.asi` registrar contract.
 - **Reporting.** Send vulnerabilities to contact@asinames.xyz.
 
 ---

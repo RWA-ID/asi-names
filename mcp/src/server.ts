@@ -34,6 +34,8 @@ import {
   type Address,
   type Hex,
   type TransactionSerialized,
+  isAddressEqual,
+  toFunctionSelector,
 } from "viem";
 import { z } from "zod";
 import { completeSteps, type Step } from "./complete.js";
@@ -41,7 +43,7 @@ import { type KvLike, readLogs } from "./logIndex.js";
 import { logSources } from "./logSources.js";
 import { mainnetClient } from "./rpc.js";
 
-export const VERSION = "0.1.5";
+export const VERSION = "0.1.6";
 
 export interface Env {
   RPC_URL?: string;
@@ -54,13 +56,14 @@ export interface Env {
 const C = ASI_CONTRACTS;
 const SUNRISE_END = 1801093247;
 
-const INSTRUCTIONS = `.asi names on Ethereum mainnet: one name, resolving to an address on Ethereum and every EVM chain (Base, Arbitrum, Optimism, Polygon...), plus text records and an IPFS website. Registered names are wrapped ERC-1155s with onchain card art; names that arrive unwrapped (trademark DNSSEC claim, direct transfer) show no card until prepare_wrap is run.
+const INSTRUCTIONS = `.asi names on Ethereum mainnet: one name, resolving to an address on Ethereum and every EVM chain (Base, Arbitrum, Optimism, Polygon...), plus text records and an IPFS website. Names arrive unwrapped (ERC-721) and show no card until prepare_wrap turns them into ERC-1155s with onchain card art.
 
 Prices per year: 1 character $300, 2 characters $100, 3 characters $25, 4+ characters $3. Payable in ETH, USDC or USDT on Ethereum mainnet, plus ETH for gas.
 
-Registration takes two steps because of commit/reveal (front-running protection):
+Registration takes two steps, plus a wrap for the card art, because of commit/reveal (front-running protection):
 1. prepare_registration: returns the commit transaction and a \`secret\`. Send it, then wait about 60 seconds after it is mined (no more than 24 hours).
-2. prepare_register_complete: pass the SAME name, wallet, owner, years, records, payment and the secret. It returns the steps to send in order: an approval when paying in a stablecoin, then the register transaction.
+2. prepare_register_complete: pass the SAME name, wallet, owner, years, records, payment and the secret. It returns the steps to send in order: an approval when paying in a stablecoin, then the register transaction. The name now belongs to the owner and resolves.
+3. prepare_wrap (recommended): once the register transaction is mined, the owner's wallet signs an approval and the wrap, which adds the onchain card.
 Show the user the name, owner, price and records before they sign. Records default to pointing the name at its owner on every EVM chain. records.solana adds a Solana address (coin type 501): Solana addresses have no checksum, so read the full address back to the user and get a confirmation before they sign.
 
 Every step carries a complete \`transaction\` (nonce, gas, fees, chainId 1) for the wallet that signs it. With PayBox: pass it unchanged to request_wallet_sign as {op: "transaction", transaction}, then pass the signed transaction to send_transaction and wait for status "success" before the next step. If send_transaction reports a stale transaction, call the same prepare tool again.
@@ -320,7 +323,7 @@ export function createServer(env: Env) {
     {
       title: "Register a .asi name: step 1 (commit)",
       description:
-        "Step 1 of 2. Checks the name, the price and the wallet's balance, then returns the commit transaction and a `secret`. Keep the secret and every argument unchanged for prepare_register_complete, ~60 s after the commit is mined. The name is minted wrapped (ERC-1155 with card art) to `owner`.",
+        "Step 1 of 2. Checks the name, the price and the wallet's balance, then returns the commit transaction and a `secret`. Keep the secret and every argument unchanged for prepare_register_complete, ~60 s after the commit is mined. The name goes straight to `owner`; prepare_wrap then adds its onchain card.",
       inputSchema: regInput,
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
@@ -403,7 +406,10 @@ export function createServer(env: Env) {
           name,
           owner,
           steps,
-          next: `Send the steps in order and wait for each to succeed. ${name} then resolves on every EVM chain and shows its card on OpenSea.`,
+          next: `Send the steps in order and wait for each to succeed. ${name} then belongs to ${owner} and resolves on every EVM chain. ${
+            owner === wallet
+              ? `To show its card on OpenSea, then call prepare_wrap with name ${name} and wallet ${wallet}.`
+              : `To show its card on OpenSea, the owner ${owner} must then sign prepare_wrap; ${wallet} can't do it for them.`}`,
         });
       }),
   );
@@ -494,7 +500,7 @@ export function createServer(env: Env) {
     {
       title: "Wrap a .asi name so it shows its card",
       description:
-        "Names that arrive unwrapped (from the trademark DNSSEC claim, a Safe assignment or a direct ERC-721 transfer) have no card art: OpenSea and wallets show a blank token. Wrapping turns the name into the ERC-1155 that carries the onchain card. The wallet must hold the name and signs: an approval for this one name when missing, then the wrap. A name without a resolver is pointed at the .asi PublicResolver; an existing resolver is kept. list_names shows which names are unwrapped.",
+        "Names arrive unwrapped (new registrations, trademark DNSSEC claims, Safe assignments, direct ERC-721 transfers) and have no card art: OpenSea and wallets show a blank token. Wrapping turns the name into the ERC-1155 that carries the onchain card. The wallet must hold the name and signs: an approval for this one name when missing, then the wrap. A name without a resolver is pointed at the .asi PublicResolver; an existing resolver is kept. list_names shows which names are unwrapped.",
       inputSchema: { name: z.string(), wallet: z.string().describe("The wallet that holds the unwrapped name; it signs") },
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
@@ -650,6 +656,8 @@ export function createServer(env: Env) {
 
   // ------------------------------------------------------------------ send_transaction
   const RELAY = [C.controller, C.wrappedRegistrar, C.publicResolver, C.defaultReverseRegistrar, C.reverseRegistrar, C.registry, C.nameWrapper].map((a) => a.toLowerCase());
+  /** The wrapped registrar is only used to renew and sync. */
+  const RENEW_SELECTORS = ["renew(string,uint256)", "renewWithToken(string,uint256,address)", "sync(string)"].map((s) => toFunctionSelector(s) as string);
   const TOKENS = Object.values(ASI_TOKENS).map((a) => a.toLowerCase());
 
   server.registerTool(
@@ -657,7 +665,7 @@ export function createServer(env: Env) {
     {
       title: "Broadcast a signed transaction",
       description:
-        "For wallets that only sign (PayBox): pass the signed raw transaction of a step this server prepared and it is broadcast on Ethereum mainnet. Only transactions to the .asi contracts, or USDC/USDT approvals to the .asi wrapped registrar, are accepted. Waits for the receipt and reports its status.",
+        "For wallets that only sign (PayBox): pass the signed raw transaction of a step this server prepared and it is broadcast on Ethereum mainnet. Only transactions to the .asi contracts, or USDC/USDT approvals to the .asi registrar contracts, are accepted. Waits for the receipt and reports its status.",
       inputSchema: { signed_transaction: z.string().describe("Signed raw transaction, 0x-prefixed hex") },
       annotations: { readOnlyHint: false, openWorldHint: true },
     },
@@ -675,10 +683,14 @@ export function createServer(env: Env) {
         if (parsed.chainId !== 1) return fail(`.asi lives on Ethereum mainnet (chain 1); this transaction is for chain ${parsed.chainId}.`);
         const to = parsed.to?.toLowerCase() ?? "";
         let allowed = RELAY.includes(to);
+        if (to === C.wrappedRegistrar.toLowerCase() && !RENEW_SELECTORS.includes((parsed.data ?? "0x").slice(0, 10))) {
+          return fail("Registrations now go through the .asi controller. Start again with prepare_registration and sign the new transactions.");
+        }
         if (!allowed && TOKENS.includes(to) && parsed.data) {
           try {
             const d = decodeFunctionData({ abi: erc20Abi, data: parsed.data });
-            allowed = d.functionName === "approve" && (d.args[0] as string).toLowerCase() === C.wrappedRegistrar.toLowerCase();
+            // controller: registrations. wrapped registrar: renewals.
+            allowed = d.functionName === "approve" && [C.controller, C.wrappedRegistrar].some((a) => isAddressEqual(a, d.args[0] as Address));
           } catch {
             allowed = false;
           }

@@ -4,8 +4,8 @@ import { Arrow, Chip, CodePanel, Kicker } from "@/components/Polish";
 import { CopyButton, NodeRail } from "./DevClient";
 import { GitHubLogo } from "@/components/Logo";
 
-const SDK_VERSION = "0.1.6";
-const MCP_VERSION = "0.1.4";
+const SDK_VERSION = "0.1.7";
+const MCP_VERSION = "0.1.6";
 const PAYEE_VERSION = "0.1.0";
 const MPPX_VERSION = "0.2.0";
 import { ASI_CONTRACTS } from "@asi-names/sdk";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Developers: SDK & MCP", description:
 const CONTRACTS: [string, string, string][] = [
   ["UniversalResolver", ASI_CONTRACTS.universalResolver, "resolve(name, data) / reverse(addr, coinType). Use this to resolve."],
   ["ASIRegistrarController", ASI_CONTRACTS.controller, "Commit/reveal registrar. ETH, USDC, USDT. ENS-compatible ETH ABI."],
-  ["ASIWrappedRegistrar", ASI_CONTRACTS.wrappedRegistrar, "Register + wrap in one step; renew through the NameWrapper."],
+  ["ASIWrappedRegistrar", ASI_CONTRACTS.wrappedRegistrar, "Renew through the NameWrapper (keeps expiry in sync)."],
   ["PublicResolver", ASI_CONTRACTS.publicResolver, "addr (ENSIP-11, default-EVM fallback), text, contenthash."],
   ["NameWrapper", ASI_CONTRACTS.nameWrapper, "ERC-1155 names with onchain card art."],
   ["BaseRegistrar", ASI_CONTRACTS.baseRegistrar, "ERC-721 registration record for second-level names."],
@@ -128,7 +128,7 @@ export default function Page() {
               <span className="c">{"// ≥ 60s after it is mined: the same, with value = toHex(register.value)"}</span>{"\n"}
               <span className="k">const</span> [register] = <span className="k">await</span> asi.<span className="f">prepareRegister</span>({"{ name: "}<span className="s">&quot;myagent&quot;</span>{", owner: agentEth, records, secret });"}
             </CodePanel>
-            <p className={P}>About 0.003 ETH covers a 4+ character name plus gas at around 2 gwei. The name is minted wrapped to the agent&rsquo;s Ethereum wallet. The SDK refuses a Solana address that doesn&rsquo;t decode to 32 bytes. Solana addresses have no checksum, though, so check the address against its source. With <span className="mono text-white">org.x402.origins</span> set, the agent can also be a <a className="text-accent hover:text-white" href="#payee">verified payee</a>: test.asi is the payee of <a className="text-accent hover:text-white" href="https://test.asinames.xyz" target="_blank" rel="noopener noreferrer">test.asinames.xyz</a>.</p>
+            <p className={P}>About 0.003 ETH covers a 4+ character name plus gas at around 2 gwei. The name goes straight to the agent&rsquo;s Ethereum wallet; <span className="mono text-white">prepareWrap</span> then adds its onchain card. The SDK refuses a Solana address that doesn&rsquo;t decode to 32 bytes. Solana addresses have no checksum, though, so check the address against its source. With <span className="mono text-white">org.x402.origins</span> set, the agent can also be a <a className="text-accent hover:text-white" href="#payee">verified payee</a>: test.asi is the payee of <a className="text-accent hover:text-white" href="https://test.asinames.xyz" target="_blank" rel="noopener noreferrer">test.asinames.xyz</a>.</p>
           </section>
 
           <section id="payee" className="flex scroll-mt-24 flex-col gap-[22px]">
