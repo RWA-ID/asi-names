@@ -502,6 +502,7 @@ cd web && npm run build && npx wrangler deploy && node scripts/pin.mjs
 | 2026-12-28 | Safe batch 20: `crypto`, `rwa`, `bot`, `id`, `defi` reserved and wrapped to the Safe for the auction | [`deployments/safe-batch-20-…`](deployments/safe-batch-20-reserve-wrap-auction-names.json) |
 | 2026-12-28 | Auction contract (thirdweb MarketplaceV3) deployed at `0x1e3d10AA19Adc7e596d3a7B13e8624Af6618F14d`; Safe batch 21: only the Safe lists, upgrade role given up, `auctiontest.asi` listed as a real test | [`deployments/safe-batch-21-…`](deployments/safe-batch-21-auction-setup.json) |
 | 2026-12-28 | Safe batch 23: `names.asi` contenthash → re-pinned site `bafybeidditu…4iy6pi` (auction page) | [`deployments/safe-batch-23-…`](deployments/safe-batch-23-names-asi-contenthash.json) |
+| 2026-12-30 | Safe batch 24: `names.asi` contenthash → re-pinned site `bafybeiawf56…lbmc2eu` (registration on the controller, then wrap) | [`deployments/safe-batch-24-…`](deployments/safe-batch-24-names-asi-contenthash.json) |
 
 Every Safe batch was simulated as the Safe against mainnet state before signing.
 

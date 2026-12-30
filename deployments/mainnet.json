@@ -154,6 +154,13 @@
       "executed": "2026-12-28",
       "tx": "0xa82d8829287c550fb76a47859f9516505bd390f9babe79ad198a2b43f201d291",
       "verified": true
+    },
+    {
+      "file": "deployments/safe-batch-24-names-asi-contenthash.json",
+      "what": "names.asi contenthash -> ipfs://bafybeiawf56n3xj7hvpe5hpxni6aluxi3lwiofj7gtx5tgdurkwlbmc2eu",
+      "executed": "2026-12-30",
+      "tx": "0x58fc1af4311397d0020db70f38cc94ec3db3895a449b8b80fd01fdb0b6de9d6e",
+      "verified": true
     }
   ],
   "mcp": {
@@ -172,8 +179,8 @@
     "url": "https://asinames.xyz",
     "www": "https://www.asinames.xyz",
     "worker": "asinames-web (https://asinames-web.dmpay.workers.dev)",
-    "ipfsCid": "bafybeiddituopg2zkwjng6hgtu3htb5renmphngfpm2r3f27z5274iy6pi",
-    "mirror": "names.asi (contenthash via Safe batch 19), https://names.asi.limo"
+    "ipfsCid": "bafybeiawf56n3xj7hvpe5hpxni6aluxi3lwiofj7gtx5tgdurkwlbmc2eu",
+    "mirror": "names.asi (contenthash via Safe batch 24), https://names.asi.limo"
   },
   "gateway": {
     "url": "https://asi.limo",
