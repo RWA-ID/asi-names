@@ -40,7 +40,8 @@ interface IAsiRegistrar {
 }
 
 /// @title AsiRouter
-/// @notice EXAMPLE, NOT AUDITED. Sells .asi registrations and renewals with your markup on top.
+/// @notice EXAMPLE, NOT AUDITED, NOT FOR PRODUCTION: it registers through the wrapped registrar, which is
+///         no longer recommended for new registrations (see the README). Sells .asi registrations and renewals with your markup on top.
 ///         You deploy it, own it and set the price. It is an ordinary caller of the public .asi
 ///         registrar, so it needs no role, allowlist or approval.
 ///

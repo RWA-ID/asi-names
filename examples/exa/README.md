@@ -10,7 +10,7 @@ both for one query, then two ways a search company could earn from registrations
 |---|---|
 | `asi.mjs` | Finds and resolves `.asi` names. Only dependency: `viem`. Reads Ethereum mainnet, no API of ours. |
 | `search.mjs` | Runs Exa's web search and the lookup side by side. |
-| `src/AsiRouter.sol` | A sample router that sells registrations with your markup. **Not audited.** |
+| `src/AsiRouter.sol` | A sample router that sells registrations with your markup. **Not audited, not for production** (see [the note](#earning-from-registrations)). |
 
 ## Try it
 
@@ -53,6 +53,12 @@ it lists the origin of its paid API, so an agent can check the 402's payee befor
   website through a gateway such as `name.asi.limo`.
 
 ## Earning from registrations
+
+> **Don't use the registration code below in production.** `AsiRouter` and the steps in route A
+> register through the wrapped registrar, which we no longer recommend for new registrations.
+> Register directly on `ASIRegistrarController` with the buyer as `owner`; the buyer can wrap the
+> name afterwards. [`@asi-names/sdk`](../../sdk) 0.1.7+ works this way. This example has not been
+> redesigned yet. Search and lookups (`asi.mjs`, `search.mjs`) are not affected.
 
 A normal name (4+ characters) costs $3 a year. That goes to the .asi registrar; your earnings are
 what you add. No approval, role or agreement with us is needed for either route.
